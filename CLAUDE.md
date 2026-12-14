@@ -201,6 +201,24 @@ The home hero (`page-template/home.phtml`, `.hero-split`) puts the search box wi
 content-type checkboxes on the right and the banner image on the left; it submits the same
 `q` / `types[]` params as the panel.
 
+Below the hero, the home page has two sections:
+
+- **סוגי תוכן** — one tile per content type, iterating `CONTENT_TYPES`. Each label is
+  `.label-name` (type), `.label-count` (live count) and `.label-desc` (the type's `desc`).
+- **פריטים נבחרים** — a 4-column masonry of random items of **any** template in item set
+  4211 (`HomeGraph::itemSetPool()`), fetched by `site.js` as the `?selected_items=1`
+  fragment. An item with no image of its own shows its `ResourcePlaceholder` image, capped
+  at 200px (`.masonry-image-wrapper.is-placeholder`). Each caption is
+  `<span class="type-tag">type name</span>` (orange), two spaces (`&nbsp;` plus a space, so
+  they don't collapse), then `ComposeResourceTitle::withoutType()`. The type name comes from
+  `ComposeResourceTitle::typeName()`: `dcterms:type` for Organizations, Events, Documents
+  and Photographs; for a Person, `ItemRelations::personRoleLabel()` — the role they hold
+  in Events (one role: that one; several: creator 501, else curator 502, else the first
+  role label sorted ascending). `HomeGraph::orgDescendantPool()` is no longer used.
+
+Every page ends with an orange back-to-top button (`.back-to-top`, `href="#top"`), rendered
+by `layout.phtml` between `<main>` and the footer.
+
 ## Documentation policy
 
 When a change is **major** — a new view helper or feature, an architectural decision, a new
@@ -335,9 +353,9 @@ On a **video Document** — a `bibo:uri` and no media — `primaryFileLink()` is
 while the thumbnail is null, so the placeholder renders wrapped in the
 "צפייה בסרטון" `.hero-file-link`. That is intended: the affordance is real.
 
-The home page is deliberately untouched: `HomeGraph::imagePool()` / `discoverTile()`
-only select resources with a confirmed image, so no home tile is ever
-placeholder-eligible. The דפדוף gallery tiles are media files rather than resources
+On the home page, the content-type tiles (`HomeGraph::imagePool()` / `discoverTile()`)
+only select resources with a confirmed image, so they never show a placeholder. The
+פריטים נבחרים masonry does: `itemSetPool()` falls back to `ResourcePlaceholder`. The דפדוף gallery tiles are media files rather than resources
 and keep skipping a thumb-less entry.
 
 **Publications are split differently for a Person and for an Organization**, on purpose.

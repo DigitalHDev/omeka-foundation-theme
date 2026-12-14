@@ -126,6 +126,32 @@ class ComposeResourceTitle extends AbstractHelper
     }
 
     /**
+     * Short type name shown ahead of a title (the home page's "Selected items"
+     * captions, where it is printed as a separate `.type-tag`; pair it with
+     * withoutType() so a Document's type is not printed twice).
+     *
+     * Organization (18), Event (16), Document (15), Photograph (20): the
+     * resource's own dcterms:type. Person (17): the role it holds in Events,
+     * from ItemRelations::personRoleLabel(). Anything else, or no value: ''.
+     *
+     * @return string
+     */
+    public function typeName(AbstractResourceEntityRepresentation $resource)
+    {
+        switch ($this->templateId($resource)) {
+            case self::TPL_ORGANIZATION:
+            case self::TPL_EVENT:
+            case self::TPL_DOCUMENT:
+            case self::TPL_PHOTOGRAPH:
+                return $this->literal($resource, 'dcterms:type');
+            case self::TPL_PERSON:
+                return $this->getView()->ItemRelations()->personRoleLabel($resource);
+            default:
+                return '';
+        }
+    }
+
+    /**
      * @return string[]
      */
     protected function eventParts(AbstractResourceEntityRepresentation $event)

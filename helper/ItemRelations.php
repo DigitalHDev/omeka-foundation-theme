@@ -45,6 +45,8 @@ class ItemRelations extends AbstractHelper
 
     const PROP_RELATION = 13;   // dcterms:relation
     const PROP_PUBLISHER = 515; // ceramic:publisher
+    const PROP_CREATOR = 501;   // ceramic:creator
+    const PROP_CURATOR = 502;   // ceramic:curator
 
     /**
      * Creator-role properties connecting an Event to an Agent — a Person OR an
@@ -91,6 +93,9 @@ class ItemRelations extends AbstractHelper
      * for subjects() and "targetId-templateId-any:id,id,…" for subjectsAny().
      */
     protected $subjectCache = [];
+
+    /** @var array Memoized role labels, keyed by role property id. */
+    protected $roleLabelCache = [];
 
     public function __invoke()
     {
@@ -772,6 +777,68 @@ class ItemRelations extends AbstractHelper
             $id = $m[1];
         }
         return $id === '' ? '' : 'https://www.youtube.com/embed/' . $id;
+    }
+
+    /**
+     * The one role that names a Person in a short type label (the home page's
+     * "Selected items" captions, via ComposeResourceTitle::typeName()).
+     *
+     * Collects the roles (ROLE_PROPS) under which any Event credits the
+     * Person. One role: that role. Several: creator (501) if among them, else
+     * curator (502), else the first of the role labels sorted ascending. No
+     * role, or not a Person: ''.
+     *
+     * Costs one id-only, limit-1 query per role property, plus one Event read
+     * for the first label of the request; labels are memoized per property.
+     *
+     * @return string
+     */
+    public function personRoleLabel(AbstractResourceEntityRepresentation $person)
+    {
+        if ($this->templateId($person) !== self::TPL_PERSON) {
+            return '';
+        }
+        $labels = [];
+        foreach (self::ROLE_PROPS as $pid) {
+            $query = [
+                'property' => [[
+                    'property' => $pid,
+                    'type' => 'res',
+                    'text' => $person->id(),
+                ]],
+                'resource_template_id' => self::TPL_EVENT,
+                'limit' => 1,
+                'return_scalar' => 'id',
+            ];
+            if ($this->siteId) {
+                $query['site_id'] = $this->siteId;
+            }
+            $ids = $this->api->search('items', $query)->getContent();
+            if (!$ids) {
+                continue;
+            }
+            if (!array_key_exists($pid, $this->roleLabelCache)) {
+                $event = $this->api->read('items', (int) reset($ids))->getContent();
+                $this->roleLabelCache[$pid] = $this->roleHeading($event, $pid);
+            }
+            if ($this->roleLabelCache[$pid] !== '') {
+                $labels[$pid] = $this->roleLabelCache[$pid];
+            }
+        }
+        if (!$labels) {
+            return '';
+        }
+        if (count($labels) === 1) {
+            return reset($labels);
+        }
+        foreach ([self::PROP_CREATOR, self::PROP_CURATOR] as $preferred) {
+            if (isset($labels[$preferred])) {
+                return $labels[$preferred];
+            }
+        }
+        $sorted = array_values($labels);
+        sort($sorted, SORT_STRING);
+        return $sorted[0];
     }
 
     /**

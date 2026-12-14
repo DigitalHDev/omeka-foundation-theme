@@ -28,6 +28,7 @@
   /* Header / home hero (CDB-4 design) */
   --type-topmenu: 17px;
   --type-hero-heading: 24px;
+  --type-label: 18px;
   --type-label-desc: 16px;
   --type-hero-caption: 14px;
 }
@@ -412,7 +413,7 @@ main a[href^="tel:"]::after,
 .masonry-grid { width: auto; margin: 0 -10px; }
 
 .grid-item { float: right; margin-bottom: 40px; padding: 0 1rem; }
-.grid-item, .grid-sizer { width: 20%; float: right; }
+.grid-item, .grid-sizer { width: 25%; float: right; }
 
 .masonry-image-wrapper { overflow: hidden; display: block; position: relative; margin-bottom: 10px; }
 .masonry-image-wrapper img { width: 100%; height: auto; display: block; transition: all 0.4s ease-in-out; }
@@ -1912,4 +1913,68 @@ dialog.dialog-common .dialog-button {
 dialog.dialog-common .dialog-button:hover {
   background: #efefef;
   color: var(--basalt);
+}
+
+/* ----------------------------------------
+   HOME: section headings, content-type labels, selected-items type tag
+   (CDB-4 design, index.html)
+---------------------------------------- */
+.home .section-title { font-weight: 700; margin: 3px 0 40px; }
+
+.home .discover-grid .label-link {
+  display: block;
+  margin-top: 0;
+  padding: 0;
+  font-size: var(--type-label);
+  line-height: 1.45;
+}
+.label-name { font-weight: 700; }
+.label-count { font-weight: 400; }
+.label-desc {
+  display: block;
+  font-size: var(--type-label-desc);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.type-tag { color: var(--oxide-red); }
+
+/* A placeholder in the selected-items masonry is never blown up to a full
+   column: same 200px cap as the result grid. */
+.masonry-image-wrapper.is-placeholder img {
+  width: 200px;
+  max-width: 100%;
+  max-height: 200px;
+  height: auto;
+}
+
+@media (max-width: 768px) {
+  .home .section-title { margin-bottom: 28px; }
+}
+
+/* ----------------------------------------
+   BACK TO TOP (every page, rendered by layout.phtml above the footer)
+---------------------------------------- */
+.back-to-top-wrap {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0 var(--page-gutter) 32px;
+}
+.back-to-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--oxide-red);
+  color: var(--parchment);
+  text-decoration: none;
+  transition: background-color 0.25s ease, transform 0.25s ease;
+}
+.back-to-top:hover,
+.back-to-top:focus { background: #a63d22; color: var(--parchment); transform: translateY(-2px); }
+.back-to-top .ph-light { font-size: 24px; }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
 }

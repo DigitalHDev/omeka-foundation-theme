@@ -64,6 +64,9 @@ if ($userBar) {
         <main id="content" role="main">
             <?php echo $this->content; ?>
         </main>
+        <div class="back-to-top-wrap">
+            <a href="#top" class="back-to-top" aria-label="חזרה לראש העמוד"><i class="ph-light ph-arrow-up" aria-hidden="true"></i></a>
+        </div>
         <?php echo $this->partial('common/site-footer'); ?>
         <script>
           $(document).foundation();

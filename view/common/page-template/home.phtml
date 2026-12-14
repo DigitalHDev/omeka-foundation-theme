@@ -4,9 +4,10 @@
  * and composes three sections from live API queries:
  *   1. Hero split: search box with content-type checkboxes (FacetedSearch
  *      q / types[] params) beside a random banner image from the banner item
- *   2. Discover grid (one image-bearing item per type + live counts)
- *   3. Selected items masonry (Documents/Photographs whose Event belongs to an
- *      Organization in item set 4211)
+ *   2. Content types grid (one image-bearing item per type + live counts),
+ *      in the standard content-type order (ResourceTypeLabel::CONTENT_TYPES)
+ *   3. Selected items masonry (items of any type in item set 4211, with a
+ *      type placeholder when imageless), each caption led by its type name
  */
 $escape = $this->plugin('escapeHtml');
 $this->htmlElement('body')->appendAttribute('class', 'home');
@@ -27,7 +28,7 @@ $typeUrl = function ($id) use ($browseUrl) {
     return $browseUrl . '?resource_template_id[0]=' . $id;
 };
 
-$orgItemSetId = 4211; // Organizations item set scoping the "Selected items" grid.
+$selectedItemSetId = 4211; // Item set supplying the "Selected items" grid.
 $bannerItemId = 4248; // Item whose attached media supply the hero banner images.
 $selectedMax = 32;    // 4 batches of 8.
 
@@ -36,32 +37,30 @@ $selectedMax = 32;    // 4 batches of 8.
 // into the masonry grid, so the first paint does not wait on the graph walk.
 // Themes cannot register routes, hence the same-page fragment.
 if ($this->params()->fromQuery('selected_items')) {
-    $selected = $graph->orgDescendantPool($orgItemSetId, $selectedMax);
+    $selected = $graph->itemSetPool($selectedItemSetId, $selectedMax);
     $probe->stage(4, 'selected items', count($selected));
     while (ob_get_level()) {
         ob_end_clean();
     }
     header('Content-Type: text/html; charset=utf-8');
+    $composer = $this->plugin('ComposeResourceTitle');
     foreach ($selected as $entry) {
+        $typeName = $composer->typeName($entry['item']);
+        // Two spaces after the tag: a no-break space keeps the second one from collapsing.
+        $typeTag = $typeName === '' ? '' : '<span class="type-tag">' . $escape($typeName) . '</span>&nbsp; ';
         printf(
             '<div class="grid-item"><a href="%s" class="item-link">'
-                . '<div class="masonry-image-wrapper"><img src="%s" alt=""></div>'
-                . '<p>%s</p></a></div>',
+                . '<div class="masonry-image-wrapper%s"><img src="%s" alt=""></div>'
+                . '<p>%s%s</p></a></div>',
             $escape($entry['item']->url()),
+            empty($entry['isPlaceholder']) ? '' : ' is-placeholder',
             $escape($entry['imageUrl']),
-            $escape($this->ComposeResourceTitle($entry['item']))
+            $typeTag,
+            $escape($composer->withoutType($entry['item']))
         );
     }
     exit;
 }
-
-// Discover categories, in mockup order.
-$discoverTypes = [
-    ['id' => 17, 'label' => 'אנשים'],
-    ['id' => 16, 'label' => 'אירועים'],
-    ['id' => 15, 'label' => 'מדיה'],
-    ['id' => 18, 'label' => 'ארגונים'],
-];
 
 // One shared pool of Documents/Photographs with media feeds the Discover
 // tiles. Candidates only: discoverTile() confirms the image on the one it
@@ -93,7 +92,7 @@ $probe->stage(2, 'hero');
 
 // --- Discover tiles -------------------------------------------------------
 $discoverTiles = [];
-foreach ($discoverTypes as $type) {
+foreach ($contentTypes as $type) {
     $tile = $graph->discoverTile($type['id'], $pool, $usedSourceIds);
     if ($tile) {
         $usedSourceIds[] = $tile['sourceId'];
@@ -137,12 +136,11 @@ $selectedUrl = $this->url(null, [], ['query' => ['selected_items' => 1]], true);
 </section>
 
 <section class="section-container">
-    <h2 class="section-title">גלו את המאגר</h2>
+    <h2 class="section-title">סוגי תוכן</h2>
     <div class="discover-grid">
         <?php foreach ($discoverTiles as $entry): ?>
-        <?php $label = $entry['type']['label'] . ' (' . $entry['count'] . ')'; ?>
         <div class="discover-item">
-            <a href="<?php echo $escape($typeUrl($entry['type']['id'])); ?>" class="label label-link"><?php echo $escape($label); ?></a>
+            <a href="<?php echo $escape($typeUrl($entry['type']['id'])); ?>" class="label label-link"><span class="label-name"><?php echo $escape($entry['type']['label']); ?></span> <span class="label-count">(<?php echo $entry['count']; ?>)</span><span class="label-desc"><?php echo $escape($entry['type']['desc']); ?></span></a>
             <?php if ($entry['tile']): ?>
             <?php $resource = $entry['tile']['resource']; ?>
             <a href="<?php echo $escape($resource->url()); ?>" class="item-link">

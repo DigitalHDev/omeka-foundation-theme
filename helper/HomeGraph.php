@@ -21,7 +21,7 @@ use Omeka\Api\Representation\AbstractResourceEntityRepresentation;
  *   $graph    = $this->homeGraph();
  *   $pool     = $graph->imagePool(120);
  *   $tile     = $graph->discoverTile(HomeGraph::TPL_PERSON, $pool);
- *   $selected = $graph->orgDescendantPool(4211, 32);
+ *   $selected = $graph->itemSetPool(4211, 32);
  */
 class HomeGraph extends AbstractHelper
 {
@@ -276,6 +276,36 @@ class HomeGraph extends AbstractHelper
         return $selected;
     }
 
+    /**
+     * Random items of any template that belong to an item set, each with an
+     * image (own or placeholder): the home page's "Selected items" grid.
+     *
+     * One id-only query for the set, a random sample of at most CANDIDATE_CAP
+     * ids, then the first $limit of them are hydrated. An item with no large
+     * thumbnail of its own gets its template's ResourcePlaceholder image and
+     * isPlaceholder = true; only an item whose template has no placeholder
+     * is dropped.
+     *
+     * @param int $itemSetId
+     * @param int $limit
+     * @return array[] Each: ['item' => rep, 'imageUrl' => string, 'isPlaceholder' => bool]
+     */
+    public function itemSetPool($itemSetId, $limit = 32)
+    {
+        $query = ['item_set_id' => $itemSetId];
+        if ($this->siteId) {
+            $query['site_id'] = $this->siteId;
+        }
+        $ids = $this->sample($this->scalarIds($query), self::CANDIDATE_CAP);
+        $this->mark('set items sampled', count($ids));
+        if (!$ids) {
+            return [];
+        }
+        $selected = $this->hydrateInOrder($ids, $limit, true);
+        $this->mark('selected items hydrated', count($selected));
+        return $selected;
+    }
+
     // ---- low-level helpers -------------------------------------------------
 
     /** Ids of the Organizations in an item set, scoped to the current site. */
@@ -351,9 +381,12 @@ class HomeGraph extends AbstractHelper
      * thumbnailDisplayUrl() is not memoized on the representation: calling it
      * again in the view would repeat the primaryMedia() query per item.
      *
-     * @return array[] Each: ['item' => rep, 'imageUrl' => string]
+     * With $usePlaceholder, an item without a large thumbnail takes its
+     * template's ResourcePlaceholder image instead of being skipped.
+     *
+     * @return array[] Each: ['item' => rep, 'imageUrl' => string, 'isPlaceholder' => bool]
      */
-    protected function hydrateInOrder(array $ids, $limit)
+    protected function hydrateInOrder(array $ids, $limit, $usePlaceholder = false)
     {
         $tiles = [];
         foreach (array_chunk($ids, self::HYDRATE_CHUNK) as $chunk) {
@@ -370,10 +403,15 @@ class HomeGraph extends AbstractHelper
                     continue;
                 }
                 $imageUrl = $byId[$id]->thumbnailDisplayUrl('large');
+                $isPlaceholder = false;
+                if ($imageUrl === null && $usePlaceholder) {
+                    $imageUrl = $this->getView()->ResourcePlaceholder($byId[$id]);
+                    $isPlaceholder = true;
+                }
                 if ($imageUrl === null) {
                     continue;
                 }
-                $tiles[] = ['item' => $byId[$id], 'imageUrl' => $imageUrl];
+                $tiles[] = ['item' => $byId[$id], 'imageUrl' => $imageUrl, 'isPlaceholder' => $isPlaceholder];
                 if (count($tiles) >= $limit) {
                     return $tiles;
                 }
