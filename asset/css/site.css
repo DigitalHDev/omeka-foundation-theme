@@ -430,9 +430,14 @@ main a[href^="tel:"]::after,
   color: var(--parchment);
 }
 .panel-count { font-size: 16px; font-weight: 400; margin-inline-start: 4px; }
-.panel-categories a {
-  display: block;
+/* only the type name and count are the link; the description sits below it */
+.panel-categories li {
   padding: 10px 0;
+  color: var(--parchment);
+  font-family: var(--font-narkiss);
+}
+.panel-categories a {
+  display: inline-block;
   color: var(--parchment);
   font-family: var(--font-narkiss);
   font-size: 20px;

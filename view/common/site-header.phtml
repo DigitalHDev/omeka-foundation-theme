@@ -79,7 +79,7 @@ $siteLogo = $this->themeSetting('logo')
             <p class="panel-search-heading">סוגי תוכן</p>
             <ul class="panel-categories">
                 <?php foreach ($types as $type): ?>
-                <li><a href="<?php echo $escape($typeUrl($type['id'])); ?>"><?php echo $escape($type['label']); ?> <span class="panel-count">(<?php echo $graph->typeCount($type['id']); ?> פריטים)</span><span class="panel-desc"><?php echo $escape($type['desc']); ?></span></a></li>
+                <li><a href="<?php echo $escape($typeUrl($type['id'])); ?>"><?php echo $escape($type['label']); ?> <span class="panel-count">(<?php echo $graph->typeCount($type['id']); ?> פריטים)</span></a><span class="panel-desc"><?php echo $escape($type['desc']); ?></span></li>
                 <?php endforeach; ?>
             </ul>
         </div>
