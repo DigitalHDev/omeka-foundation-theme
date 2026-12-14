@@ -11,7 +11,9 @@
 $escape = $this->plugin('escapeHtml');
 $browseUrl = $this->url('site/resource', ['controller' => 'item', 'action' => 'browse'], true);
 
-$types = OmekaTheme\Helper\ResourceTypeLabel::CONTENT_TYPES;
+// plugin() runs the theme-helper factory, which is what require_once's the
+// class file; naming the class directly fails if no template has called it yet.
+$types = $this->plugin('ResourceTypeLabel')::CONTENT_TYPES;
 $typeUrl = function ($id) use ($browseUrl) {
     return $browseUrl . '?types[]=' . $id;
 };

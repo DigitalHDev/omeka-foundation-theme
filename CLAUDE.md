@@ -56,8 +56,10 @@ This is a customized version of the Omeka S Foundation theme ("Foundation-Dev", 
 
 ## Live site and deployment
 
-- Live site: `https://benyaminiceramics.omeka.net/s/CCC-1/page/home`. The installation
-  lists two sites; **CCC-1 is the only one that counts** — ignore `/s/CCC`.
+- Live site: `https://benyaminiceramics.omeka.net/s/ICDB/page/home`. The site slug was
+  `CCC-1` until December 2026; older notes (e.g. `org-event-relationships.md`) still use
+  `/s/CCC-1/` URLs, so read those as `/s/ICDB/`. The installation lists two sites; **ICDB is
+  the only one that counts** — ignore `/s/CCC`.
 - Despite the domain, this is **not** omeka.net shared hosting: it is an isolated host run
   for us by the Omeka team, at `/var/www/html` on AlmaLinux 10.2 (Apache + PHP-FPM 8.3,
   MySQL on localhost, files served from S3 via the S3FileStore module). Gil has SSH with
@@ -129,7 +131,7 @@ the real hostname to loopback instead:
 ```
 curl -sk --max-time 120 -w '\n== total %{time_total}s ==\n' \
   --resolve benyaminiceramics.omeka.net:443:127.0.0.1 \
-  'https://benyaminiceramics.omeka.net/s/CCC-1/page/home?hgdebug=3&probe=TOKEN'
+  'https://benyaminiceramics.omeka.net/s/ICDB/page/home?hgdebug=3&probe=TOKEN'
 ```
 
 Pipe through `sed -n '1,12p'` rather than `head` if you only want the timing table; `head`
@@ -173,6 +175,11 @@ Whenever content types are listed, or items are shown grouped by content type, t
 is the one copy: iterate it rather than writing the four types out at a call site. Its
 People label is spelled `א.נשים`, as in the design; `ResourceTypeLabel::LABELS` (the item-page
 section label) still says `אנשים`.
+
+Read it as `$this->plugin('ResourceTypeLabel')::CONTENT_TYPES`, never by class name: Omeka
+only `require_once`s a theme helper's file when the helper is first fetched from the helper
+manager, so a bare `OmekaTheme\Helper\...` reference is a fatal "class not found" on any
+page where nothing has used that helper yet. The same applies to any theme helper constant.
 
 ## Site chrome (header and footer)
 

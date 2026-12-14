@@ -10,6 +10,8 @@
  */
 $escape = $this->plugin('escapeHtml');
 $this->htmlElement('body')->appendAttribute('class', 'home');
+// Via plugin(): the helper's class file is only loaded by its factory.
+$contentTypes = $this->plugin('ResourceTypeLabel')::CONTENT_TYPES;
 
 // Perf probe: ?hgdebug=N&probe=TOKEN dumps stage timings (both template- and
 // request-relative), per-stage query counts and an environment report as plain
@@ -117,7 +119,7 @@ $selectedUrl = $this->url(null, [], ['query' => ['selected_items' => 1]], true);
             </div>
             <div class="hero-filters" role="group" aria-labelledby="hero-filters-label">
                 <span class="hero-filters-label" id="hero-filters-label">בחירה:</span>
-                <?php foreach (OmekaTheme\Helper\ResourceTypeLabel::CONTENT_TYPES as $type): ?>
+                <?php foreach ($contentTypes as $type): ?>
                 <label><input type="checkbox" name="types[]" value="<?php echo $type['id']; ?>" checked> <?php echo $escape($type['label']); ?></label>
                 <?php endforeach; ?>
             </div>
