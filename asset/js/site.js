@@ -18,58 +18,35 @@
     });
 
     /* ------------------------------------------------------------------ *
-     * Search panel + hamburger sidebar
+     * Search panel
      * ------------------------------------------------------------------ */
     function setupOverlays() {
         var $searchPanel = $('#search-panel');
-        var $sidebar = $('#sidebar-overlay');
-
-        function open($el, $trigger) {
-            $el.addClass('active').attr('aria-hidden', 'false');
-            if ($trigger) {
-                $trigger.attr('aria-expanded', 'true');
-            }
-        }
-        function close($el, $trigger) {
-            $el.removeClass('active').attr('aria-hidden', 'true');
-            if ($trigger) {
-                $trigger.attr('aria-expanded', 'false');
-            }
-        }
-
         var $searchTrigger = $('#search-trigger');
-        var $hamburger = $('#hamburger-menu');
+
+        function open() {
+            $searchPanel.addClass('active').attr('aria-hidden', 'false');
+            $searchTrigger.attr('aria-expanded', 'true');
+        }
+        function close() {
+            $searchPanel.removeClass('active').attr('aria-hidden', 'true');
+            $searchTrigger.attr('aria-expanded', 'false');
+        }
 
         $searchTrigger.on('click keydown', function (e) {
             if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') {
                 return;
             }
             e.preventDefault();
-            close($sidebar, $hamburger);
-            open($searchPanel, $searchTrigger);
+            open();
             $('#panel-search-input').trigger('focus');
         });
 
-        $hamburger.on('click keydown', function (e) {
-            if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') {
-                return;
-            }
-            e.preventDefault();
-            close($searchPanel, $searchTrigger);
-            open($sidebar, $hamburger);
-        });
-
-        $('.close-search-panel').on('click', function () {
-            close($searchPanel, $searchTrigger);
-        });
-        $('#close-sidebar').on('click', function () {
-            close($sidebar, $hamburger);
-        });
+        $('.close-search-panel').on('click', close);
 
         $(document).on('keyup', function (e) {
             if (e.key === 'Escape') {
-                close($searchPanel, $searchTrigger);
-                close($sidebar, $hamburger);
+                close();
             }
         });
     }

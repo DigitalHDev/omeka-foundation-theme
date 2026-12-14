@@ -32,6 +32,21 @@ class ResourceTypeLabel extends AbstractHelper
     ];
 
     /**
+     * The four browsable content types, in the site-wide display order
+     * (CLAUDE.md, "Content type order"): Organizations, Events, People, Media.
+     * Any list of content types, or any grouping of items by content type, uses
+     * this order. `label` is the chrome's spelling (א.נשים), which differs from
+     * the section label above; `desc` is the one-line description printed under
+     * a type link in the search panel.
+     */
+    const CONTENT_TYPES = [
+        ['id' => 18, 'label' => 'ארגונים', 'desc' => 'גלריות, מוזיאונים, עמותות, מפעלים...'],
+        ['id' => 16, 'label' => 'אירועים', 'desc' => 'תערוכות, ימי עיון...'],
+        ['id' => 17, 'label' => 'א.נשים', 'desc' => 'אמנים.יות, מעצבים.ות, אוצרים.ות...'],
+        ['id' => 15, 'label' => 'מדיה', 'desc' => 'מסמכים, קטלוגים, דימויים...'],
+    ];
+
+    /**
      * @return string|null The label, or null when the template has none.
      */
     public function __invoke(AbstractResourceEntityRepresentation $resource)

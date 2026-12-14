@@ -1,21 +1,22 @@
 <?php
 /**
- * Shared site chrome: utility bar, slide-in search panel, hamburger sidebar.
- * Used on the home page, text pages, and all other pages via layout.phtml.
+ * Shared site chrome: top menu (About / Contact / About-EN), utility bar (logo +
+ * search trigger) and the slide-in search panel. Used on every page via
+ * layout.phtml. There is no hamburger menu: the content-type browse links live
+ * in the search panel.
+ *
+ * Content types are listed in the site-wide order owned by
+ * ResourceTypeLabel::CONTENT_TYPES (Organizations, Events, People, Media).
  */
 $escape = $this->plugin('escapeHtml');
 $browseUrl = $this->url('site/resource', ['controller' => 'item', 'action' => 'browse'], true);
 
-// Resource-type browse categories (template ids per home-page-plan.md section 3).
-$types = [
-    ['id' => 17, 'label' => 'אנשים'],
-    ['id' => 16, 'label' => 'אירועים'],
-    ['id' => 15, 'label' => 'מדיה'],
-    ['id' => 18, 'label' => 'ארגונים'],
-];
+$types = OmekaTheme\Helper\ResourceTypeLabel::CONTENT_TYPES;
 $typeUrl = function ($id) use ($browseUrl) {
     return $browseUrl . '?types[]=' . $id;
 };
+// Item counts for the panel's type links: one COUNT query per type.
+$graph = $this->HomeGraph();
 
 $pageUrl = function ($slug) {
     return $this->url('site/page', ['page-slug' => $slug], true);
@@ -30,6 +31,14 @@ $siteLogo = $this->themeSetting('logo')
     ? $this->themeSettingAssetUrl('logo')
     : $this->assetUrl('img/logo1.png');
 ?>
+<div class="top-menu">
+    <nav aria-label="תפריט עליון">
+        <a href="<?php echo $escape($aboutHeUrl); ?>">אודות</a>
+        <a href="<?php echo $escape($contactUrl); ?>">יצירת קשר</a>
+        <a href="<?php echo $escape($aboutEnUrl); ?>" lang="en" dir="ltr">About</a>
+    </nav>
+</div>
+
 <nav class="utility-bar" aria-label="<?php echo $escape($this->translate('Site')); ?>">
     <div class="logo">
         <a href="<?php echo $escape($site->url()); ?>">
@@ -42,20 +51,20 @@ $siteLogo = $this->themeSetting('logo')
     </div>
     <div class="nav-left">
         <div id="search-trigger" role="button" tabindex="0" aria-label="<?php echo $escape($this->translate('Search')); ?>" aria-controls="search-panel" aria-expanded="false"><i class="ph-light ph-magnifying-glass"></i></div>
-        <div id="hamburger-menu" role="button" tabindex="0" aria-label="<?php echo $escape($this->translate('Menu')); ?>" aria-controls="sidebar-overlay" aria-expanded="false"><i class="ph-light ph-list"></i></div>
     </div>
 </nav>
 
 <div id="search-panel" class="search-panel-hidden" aria-hidden="true">
     <button class="close-btn close-search-panel" type="button" aria-label="<?php echo $escape($this->translate('Close')); ?>"><i class="ph-light ph-x"></i></button>
     <div class="search-inner-container">
+        <p class="panel-search-heading">חיפוש במאגר המידע:</p>
         <form class="panel-search-form" action="<?php echo $escape($browseUrl); ?>" method="GET" role="search">
             <div class="search-input-wrapper">
-                <input type="text" name="q" id="panel-search-input" placeholder="הקלידו מילים לחיפוש במאגר" aria-label="<?php echo $escape($this->translate('Search the database')); ?>">
+                <input type="text" name="q" id="panel-search-input" placeholder="הקלידו מילים או שמות לחיפוש" aria-label="<?php echo $escape($this->translate('Search the database')); ?>">
                 <button type="submit" class="search-icon" aria-label="<?php echo $escape($this->translate('Search')); ?>"><i class="ph-light ph-magnifying-glass"></i></button>
             </div>
-            <div class="filter-section">
-                <p class="filter-label">חיפוש בתוך:</p>
+            <div class="filter-section filter-inline">
+                <p class="filter-label">בחירה:</p>
                 <div class="filter-options">
                     <?php foreach ($types as $type): ?>
                     <label><input type="checkbox" name="types[]" value="<?php echo $type['id']; ?>" checked> <?php echo $escape($type['label']); ?></label>
@@ -63,19 +72,14 @@ $siteLogo = $this->themeSetting('logo')
                 </div>
             </div>
         </form>
-    </div>
-</div>
 
-<div id="sidebar-overlay" aria-hidden="true">
-    <div class="sidebar-content">
-        <button id="close-sidebar" class="close-btn" type="button" aria-label="<?php echo $escape($this->translate('Close')); ?>"><i class="ph-light ph-x"></i></button>
-        <ul>
-            <?php foreach ($types as $type): ?>
-            <li><a href="<?php echo $escape($typeUrl($type['id'])); ?>"><?php echo $escape($type['label']); ?></a></li>
-            <?php endforeach; ?>
-            <li><a href="<?php echo $escape($aboutHeUrl); ?>">אודות</a></li>
-            <li><a href="<?php echo $escape($aboutEnUrl); ?>">About</a></li>
-            <li><a href="<?php echo $escape($contactUrl); ?>">יצירת קשר</a></li>
-        </ul>
+        <div class="filter-section">
+            <p class="panel-search-heading">סוגי תוכן</p>
+            <ul class="panel-categories">
+                <?php foreach ($types as $type): ?>
+                <li><a href="<?php echo $escape($typeUrl($type['id'])); ?>"><?php echo $escape($type['label']); ?> <span class="panel-count">(<?php echo $graph->typeCount($type['id']); ?> פריטים)</span><span class="panel-desc"><?php echo $escape($type['desc']); ?></span></a></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
     </div>
 </div>

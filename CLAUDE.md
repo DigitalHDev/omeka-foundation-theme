@@ -28,7 +28,7 @@ This is a customized version of the Omeka S Foundation theme ("Foundation-Dev", 
 - `asset/css/` — Compiled CSS stylesheets (default, inkwell, revolution, seafoam).
 - `asset/scss/` — SCSS source files. Compiled via gulp (`gulpfile.js`).
 - `asset/js/` — JavaScript files. `site.js` drives the active design chrome (search panel,
-  hamburger, filter drawer, view switcher, lightbox); `show.js` / `browse.js` are legacy.
+  filter drawer, view switcher, lightbox); `show.js` / `browse.js` are legacy.
 - `helper/` — PHP view helper classes (`TabManager.php`, `SecondDegreeResources.php`,
   `ItemRelations.php`, `HomeGraph.php`, `ComposeResourceTitle.php`, `FacetedSearch.php`,
   `ResourcePlaceholder.php`, `ResourceTypeLabel.php`).
@@ -159,6 +159,40 @@ contended — re-measure later rather than optimising against it.
   in `asset/css/site.css`, which is **hand-maintained** (ported from `designs/*.css`, no SCSS
   source) — edit it directly. `site.css` is appended last in `layout.phtml` so it wins.
 - The theme targets Omeka S ^4.1.0 (currently running 4.2).
+
+## Content type order
+
+Whenever content types are listed, or items are shown grouped by content type, the order is:
+
+1. ארגונים (Organizations, 18)
+2. אירועים (Events, 16)
+3. א.נשים (People, 17)
+4. מדיה (Media / Documents, 15)
+
+`ResourceTypeLabel::CONTENT_TYPES` holds this list (id, chrome label, panel description) and
+is the one copy: iterate it rather than writing the four types out at a call site. Its
+People label is spelled `א.נשים`, as in the design; `ResourceTypeLabel::LABELS` (the item-page
+section label) still says `אנשים`.
+
+## Site chrome (header and footer)
+
+`view/common/site-header.phtml`, rendered on every page by `layout.phtml`, has three parts:
+
+- `.top-menu` — its own row at the very top: אודות (`about-h`), יצירת קשר, About (`about-e`).
+- `.utility-bar` — the logo (`max-height: 64px`) and the search trigger. **There is no
+  hamburger menu.**
+- `#search-panel` — the slide-in panel: a search form (`q` + `types[]` checkboxes) and, below
+  it, the content-type browse links (`?types[]=<id>`), each with its item count and a
+  one-line description. The counts are one `HomeGraph::typeCount()` query per type, on
+  every page.
+
+`view/common/site-footer.phtml`: site logo, the general links in a three-row grid, and the
+Beit Benyamini partner logo (`asset/img/benyamini-logo.svg`) above the social icons. The
+footer no longer lists content types.
+
+The home hero (`page-template/home.phtml`, `.hero-split`) puts the search box with
+content-type checkboxes on the right and the banner image on the left; it submits the same
+`q` / `types[]` params as the panel.
 
 ## Documentation policy
 
@@ -364,8 +398,8 @@ are intentionally omitted.
   + pager). Rendered by a branch in `view/omeka/site/item/browse.phtml` when search params are
   present (item-set / plain browse are unaffected). The result cards themselves come from the
   shared `view/common/archive-item-card.phtml` (see **Thumbnail titles and the shared card**).
-- `view/common/site-header.phtml` — the search panel form and hamburger item-type links feed the
-  results page.
+- `view/common/site-header.phtml` — the search panel form and its content-type links feed the
+  results page, as does the home hero's search form.
 - `asset/js/site.js` → `setupSearchFilters()` — filter-drawer toggle and gating of the domain /
   event-type columns.
 

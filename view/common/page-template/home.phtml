@@ -1,11 +1,11 @@
 <?php
 /**
  * Home page template (home-page-plan.md section 5). Ignores the page's blocks
- * and composes four sections from live API queries:
- *   1. Hero banner (random media attached to the banner item)
- *   2. Search strip (title-contains, all types)
- *   3. Discover grid (one image-bearing item per type + live counts)
- *   4. Selected items masonry (Documents/Photographs whose Event belongs to an
+ * and composes three sections from live API queries:
+ *   1. Hero split: search box with content-type checkboxes (FacetedSearch
+ *      q / types[] params) beside a random banner image from the banner item
+ *   2. Discover grid (one image-bearing item per type + live counts)
+ *   3. Selected items masonry (Documents/Photographs whose Event belongs to an
  *      Organization in item set 4211)
  */
 $escape = $this->plugin('escapeHtml');
@@ -107,25 +107,32 @@ $probe->stage(3, 'discover tiles', count($discoverTiles));
 $selectedUrl = $this->url(null, [], ['query' => ['selected_items' => 1]], true);
 ?>
 
-<div class="hero-section">
-    <div class="hero-image">
+<section class="hero-split">
+    <div class="hero-split-search">
+        <h1 class="hero-search-heading">חיפוש במאגר המידע:</h1>
+        <form action="<?php echo $escape($browseUrl); ?>" method="GET" role="search">
+            <div class="search-input-wrapper">
+                <input type="text" name="q" placeholder="הקלידו מילים או שמות לחיפוש" aria-label="<?php echo $escape($this->translate('Search the database')); ?>">
+                <button type="submit" class="search-icon" aria-label="<?php echo $escape($this->translate('Search')); ?>"><i class="ph-light ph-magnifying-glass"></i></button>
+            </div>
+            <div class="hero-filters" role="group" aria-labelledby="hero-filters-label">
+                <span class="hero-filters-label" id="hero-filters-label">בחירה:</span>
+                <?php foreach (OmekaTheme\Helper\ResourceTypeLabel::CONTENT_TYPES as $type): ?>
+                <label><input type="checkbox" name="types[]" value="<?php echo $type['id']; ?>" checked> <?php echo $escape($type['label']); ?></label>
+                <?php endforeach; ?>
+            </div>
+        </form>
+    </div>
+
+    <div class="hero-split-image">
         <?php if ($heroImageUrl): ?>
-        <img src="<?php echo $escape($heroImageUrl); ?>" alt="">
+        <img src="<?php echo $escape($heroImageUrl); ?>" alt="<?php echo $escape($heroCaption); ?>">
         <?php endif; ?>
         <?php if ($heroCaption !== ''): ?>
-        <div class="hero-caption"><?php echo $escape($heroCaption); ?></div>
+        <div class="hero-caption"><strong>מתוך המאגר:</strong> <?php echo $escape($heroCaption); ?></div>
         <?php endif; ?>
     </div>
-</div>
-
-<div class="search-bar">
-    <form class="search-input-wrapper" action="<?php echo $escape($browseUrl); ?>" method="GET" role="search">
-        <input type="hidden" name="property[0][property]" value="1">
-        <input type="hidden" name="property[0][type]" value="in">
-        <input type="text" name="property[0][text]" placeholder="הקלידו מילים לחיפוש במאגר" aria-label="<?php echo $escape($this->translate('Search the database')); ?>">
-        <button type="submit" class="search-icon" aria-label="<?php echo $escape($this->translate('Search')); ?>"><i class="ph-light ph-magnifying-glass"></i></button>
-    </form>
-</div>
+</section>
 
 <section class="section-container">
     <h2 class="section-title">גלו את המאגר</h2>
