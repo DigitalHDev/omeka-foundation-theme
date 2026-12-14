@@ -44,6 +44,18 @@
 
         $('.close-search-panel').on('click', close);
 
+        // A click anywhere outside the open panel closes it. Clicks on the
+        // trigger are left alone, since that same click is what opened it.
+        $(document).on('click', function (e) {
+            if (!$searchPanel.hasClass('active')) {
+                return;
+            }
+            if ($(e.target).closest('#search-panel, #search-trigger').length) {
+                return;
+            }
+            close();
+        });
+
         $(document).on('keyup', function (e) {
             if (e.key === 'Escape') {
                 close();
