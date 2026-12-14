@@ -511,6 +511,9 @@ main a[href^="tel:"]::after,
 .filter-inline .filter-options { flex-wrap: wrap; gap: 12px 18px; }
 .filter-options { display: flex; gap: 30px; }
 .filter-options label { cursor: pointer; font-size: 16px; }
+/* white on the red panel: overrides Foundation's label { color: #0a0a0a }; the
+   checkbox border and checked fill follow it via currentColor */
+#search-panel .filter-options label { color: var(--parchment); }
 
 .tag-cloud { display: flex; flex-wrap: wrap; gap: 10px; }
 .tag {
