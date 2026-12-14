@@ -9,8 +9,7 @@ $escape = $this->plugin('escapeHtml');
 
 $siteLogo = $this->assetUrl('img/logo1.png');
 $partnerLogo = $this->assetUrl('img/benyamini-logo.svg');
-// TODO (page wiring): partner site URL.
-$partnerUrl = '#';
+$partnerUrl = 'https://www.benyaminiceramics.org/';
 ?>
 <footer class="site-footer">
     <div class="footer-container">
@@ -31,11 +30,11 @@ $partnerUrl = '#';
         </div>
 
         <div class="footer-meta">
-            <a href="<?php echo $escape($partnerUrl); ?>" class="footer-partner-logo"><img src="<?php echo $escape($partnerLogo); ?>" alt="בית בנימיני, המרכז לקרמיקה עכשווית"></a>
+            <a href="<?php echo $escape($partnerUrl); ?>" class="footer-partner-logo" target="_blank" rel="noopener"><img src="<?php echo $escape($partnerLogo); ?>" alt="בית בנימיני, המרכז לקרמיקה עכשווית"></a>
             <div class="social-icons">
-                <a href="#" aria-label="Instagram"><i class="ph-light ph-instagram-logo"></i></a>
-                <a href="#" aria-label="YouTube"><i class="ph-light ph-youtube-logo"></i></a>
-                <a href="#" aria-label="Facebook"><i class="ph-light ph-facebook-logo"></i></a>
+                <a href="https://www.instagram.com/benyamini_center/" target="_blank" rel="noopener" aria-label="Instagram"><i class="ph-light ph-instagram-logo"></i></a>
+                <a href="https://www.youtube.com/channel/UCST32r0KNBQOeJWoVS2wzsw" target="_blank" rel="noopener" aria-label="YouTube"><i class="ph-light ph-youtube-logo"></i></a>
+                <a href="https://he-il.facebook.com/benyaminiceramics/" target="_blank" rel="noopener" aria-label="Facebook"><i class="ph-light ph-facebook-logo"></i></a>
             </div>
         </div>
     </div>

@@ -190,14 +190,16 @@ footer {
   background-color: var(--parchment);
 }
 .top-menu nav { display: flex; gap: 40px; }
-.top-menu a {
+/* "header" in the selector to outrank the base stylesheet's
+   header a:not(.is-active) { color: #fefefe } */
+header .top-menu a {
   font-family: var(--font-narkiss);
   font-size: var(--type-topmenu);
   color: var(--basalt);
   text-decoration: none;
   transition: color 0.25s ease;
 }
-.top-menu a:hover { color: var(--oxide-red); }
+header .top-menu a:hover { color: var(--oxide-red); }
 
 /* ----------------------------------------
    SEARCH INPUT (home hero + search panel)
@@ -388,6 +390,9 @@ main a[href^="tel:"]::after,
   opacity: 0.62;
   transform: none;
 }
+/* the partner logo and social icons are external but need no ↖ marker */
+.site-footer a.footer-partner-logo::after,
+.site-footer .social-icons a::after { content: none; }
 
 /* Exclusions for control-like links */
 .pagination a,
