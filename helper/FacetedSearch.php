@@ -575,7 +575,7 @@ class FacetedSearch extends AbstractHelper
     }
 
     /**
-     * Decade checkboxes, newest first, then the "undated" entry:
+     * Decade checkboxes, oldest first, then the "undated" entry:
      * [['value' => 1990|'none', 'label' => '1990-2000', 'count' => int,
      *   'selected' => bool], ...].
      *
@@ -602,7 +602,7 @@ class FacetedSearch extends AbstractHelper
             }
         }
         $starts = array_keys($decades);
-        rsort($starts);
+        sort($starts);
 
         $entries = [];
         foreach ($starts as $start) {
