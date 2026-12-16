@@ -10,6 +10,29 @@ $escape = $this->plugin('escapeHtml');
 $siteLogo = $this->assetUrl('img/logo1.png');
 $partnerLogo = $this->assetUrl('img/benyamini-logo.svg');
 $partnerUrl = 'https://www.benyaminiceramics.org/';
+
+// Logged-in users with admin access get an admin-panel link, plus an edit link
+// on item show pages when they may edit that item. The footer is rendered by
+// the layout, which has no $item, so the id comes from the route (as in core
+// UserBar).
+$adminLinks = [];
+if ($this->identity() && $this->userIsAllowed('Omeka\Controller\Admin\Index', 'index')) {
+    $adminLinks[] = ['label' => 'ממשק ניהול', 'url' => $this->url('admin')];
+    $routeParams = $this->params()->fromRoute();
+    if (strtolower((string) ($routeParams['__CONTROLLER__'] ?? '')) === 'item'
+        && ($routeParams['action'] ?? '') === 'show'
+        && !empty($routeParams['id'])
+    ) {
+        try {
+            $currentItem = $this->api()->read('items', $routeParams['id'])->getContent();
+            if ($currentItem->userIsAllowed('edit')) {
+                $adminLinks[] = ['label' => 'עריכת הפריט', 'url' => $currentItem->adminUrl('edit')];
+            }
+        } catch (\Omeka\Api\Exception\NotFoundException $e) {
+            // No such item: admin-panel link only.
+        }
+    }
+}
 ?>
 <footer class="site-footer">
     <div class="footer-container">
@@ -37,5 +60,13 @@ $partnerUrl = 'https://www.benyaminiceramics.org/';
                 <a href="https://he-il.facebook.com/benyaminiceramics/" target="_blank" rel="noopener" aria-label="Facebook"><i class="ph-light ph-facebook-logo"></i></a>
             </div>
         </div>
+
+        <?php if ($adminLinks): ?>
+        <nav class="footer-admin" aria-label="ניהול">
+            <?php foreach ($adminLinks as $link): ?>
+            <a href="<?php echo $escape($link['url']); ?>"><?php echo $escape($link['label']); ?></a>
+            <?php endforeach; ?>
+        </nav>
+        <?php endif; ?>
     </div>
 </footer>

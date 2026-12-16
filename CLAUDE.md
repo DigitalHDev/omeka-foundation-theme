@@ -197,6 +197,13 @@ page where nothing has used that helper yet. The same applies to any theme helpe
 Beit Benyamini partner logo (`asset/img/benyamini-logo.svg`) above the social icons. The
 footer no longer lists content types.
 
+For a logged-in user who may open the admin (`userIsAllowed('Omeka\Controller\Admin\Index',
+'index')`, the same check as core `UserBar`), the footer adds a full-width `.footer-admin`
+row: ממשק ניהול (admin dashboard) and, on an item show page, עריכת הפריט (that item's admin
+edit page, only if `userIsAllowed('edit')`). The footer is rendered by the layout and has no
+`$item`, so the item id is read from the route (`__CONTROLLER__` = item, action show). This
+is independent of the site's "show user bar" setting.
+
 The home hero (`page-template/home.phtml`, `.hero-split`) puts the search box with
 content-type checkboxes on the right and the banner image on the left; it submits the same
 `q` / `types[]` params as the panel.
