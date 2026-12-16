@@ -576,7 +576,31 @@ contain 1 column(s)`. The checks above had no title term, so nothing was bound b
 `lkq` clause and they passed. `lres` takes the ids directly and runs no nested search.
 **Do not use `lkq` or `resq` in a query with any other parameter-binding clause.**
 
-**After:** _to be measured after deploy._
+**After (63b871a, same search, `fsdebug=5`, second run after deploy):**
+
+| Stage | Before | After |
+|---|---|---|
+| bootstrap | 0.36–0.41s | 0.10s |
+| stages 1–3 | 0.21s | 0.06s |
+| **4 `decadeFacets`** | **7.0–11.9s, 2,412 queries** | **0.80s, 84 queries** |
+| 5 `domainFacets` | 0.35s, 39 queries | 0.11s, 39 queries |
+| **total** | **7.9–12.8s, 2,463 queries** | **1.07s, 135 queries, 0.91s SQL** |
+
+Peak memory 42MB → 8MB. In a browser: ~1.8s to first byte, under 3s fully loaded; the
+~0.7s over the server time is WAN and TLS.
+
+Counts verified against the old code after deploy: `?q=ביאנלה` decade and domain counts
+identical; `types[]=17` decades 559/830/308/257/45/81/34/3, undated 357, and `types[]=18`
+8/11/25/24/23/16/5/2, undated 120 — both identical. The no-term pages are the strong test:
+they run the undated path over every Person/Org and pass all 504 dated Event ids to `lres`
+in one array parameter, so the 70-id failure seen through the public API earlier did not
+reproduce here.
+
+Still left, not worth chasing at 1s: stage 4's 83 id-only queries (~9ms each, the
+per-decade own-date and `lres` queries), and AdvancedSearch re-running its
+`SELECT id FROM resource WHERE title LIKE ?` pre-query once per query (40×, 136ms) because
+it does not memoize it. The page is ~5× its pre-facet-count 0.19s; that is the cost of the
+counts themselves.
 
 ### Open, unrelated: `eventsByRole()` N+1
 
