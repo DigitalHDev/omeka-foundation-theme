@@ -12,7 +12,6 @@ $term = $search->term();
 $selectedTypes = $search->selectedTypes();
 $selectedDecades = $search->selectedDecades();
 $selectedDomains = $search->selectedDomains();
-$selectedEtypes = $search->selectedEventTypes();
 $domainsEnabled = $search->domainColumnsEnabled();
 
 $total = $search->totalCount();
@@ -26,7 +25,6 @@ $baseParams = array_filter([
     'types' => $selectedTypes,
     'decades' => $selectedDecades,
     'domains' => $selectedDomains,
-    'etypes' => $selectedEtypes,
 ], function ($v) {
     return $v !== null && $v !== [] && $v !== '';
 });
@@ -65,36 +63,21 @@ $resultsTitle = $term !== ''
             <div class="filter-col filter-col-decades">
                 <h3>שנים</h3>
                 <?php foreach ($search->decadeFacets() as $decade): ?>
-                <label><input type="checkbox" name="decades[]" value="<?php echo (int) $decade['start']; ?>"
-                    <?php echo in_array($decade['start'], $selectedDecades, true) ? 'checked' : ''; ?>>
-                    <?php echo $escape($decade['label']); ?></label>
+                <label><input type="checkbox" name="decades[]" value="<?php echo $escape($decade['value']); ?>"
+                    <?php echo $decade['selected'] ? 'checked' : ''; ?>>
+                    <?php echo $escape($decade['label']); ?>
+                    <span class="facet-count">(<?php echo (int) $decade['count']; ?>)</span></label>
                 <?php endforeach; ?>
-                <label><input type="checkbox" name="decades[]" value="<?php echo $escape($search::NONE); ?>"
-                    <?php echo in_array($search::NONE, $selectedDecades, true) ? 'checked' : ''; ?>>
-                    ללא תאריך</label>
             </div>
 
             <div class="filter-col filter-col-domains<?php echo $domainsEnabled ? '' : ' col-disabled'; ?>">
                 <h3>תחום</h3>
                 <?php foreach ($search->domainFacets() as $domain): ?>
-                <label><input type="checkbox" name="domains[]" value="<?php echo $escape($domain); ?>"
-                    <?php echo in_array($domain, $selectedDomains, true) ? 'checked' : ''; ?>
+                <label><input type="checkbox" name="domains[]" value="<?php echo $escape($domain['value']); ?>"
+                    <?php echo $domain['selected'] ? 'checked' : ''; ?>
                     <?php echo $domainsEnabled ? '' : 'disabled'; ?>>
-                    <?php echo $escape($domain); ?></label>
-                <?php endforeach; ?>
-                <label><input type="checkbox" name="domains[]" value="<?php echo $escape($search::NONE); ?>"
-                    <?php echo in_array($search::NONE, $selectedDomains, true) ? 'checked' : ''; ?>
-                    <?php echo $domainsEnabled ? '' : 'disabled'; ?>>
-                    ללא תחום</label>
-            </div>
-
-            <div class="filter-col filter-col-etypes<?php echo $domainsEnabled ? '' : ' col-disabled'; ?>">
-                <h3>סוג האירוע</h3>
-                <?php foreach ($search->eventTypeFacets() as $etype): ?>
-                <label><input type="checkbox" name="etypes[]" value="<?php echo $escape($etype); ?>"
-                    <?php echo in_array($etype, $selectedEtypes, true) ? 'checked' : ''; ?>
-                    <?php echo $domainsEnabled ? '' : 'disabled'; ?>>
-                    <?php echo $escape($etype); ?></label>
+                    <?php echo $escape($domain['label']); ?>
+                    <span class="facet-count">(<?php echo (int) $domain['count']; ?>)</span></label>
                 <?php endforeach; ?>
             </div>
         </div>

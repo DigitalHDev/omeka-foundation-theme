@@ -296,10 +296,10 @@
                 .toggleClass('ph-caret-down', !open);
         });
 
-        // Domain (תחום) and event-type (סוג האירוע) columns apply only when
-        // Events (16) or Documents (15) are among the selected item types.
+        // The domain (תחום) column applies only when Events (16) or
+        // Documents (15) are among the selected item types.
         var $typeInputs = $drawer.find('.filter-col-types input[type="checkbox"]');
-        var $depCols = $drawer.find('.filter-col-domains, .filter-col-etypes');
+        var $depCols = $drawer.find('.filter-col-domains');
         function refreshDependentColumns() {
             var enabled = false;
             $typeInputs.each(function () {

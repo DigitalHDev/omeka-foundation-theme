@@ -89,8 +89,8 @@ name and the PHP configuration.
 
 `N` is the stage to stop after, numbered per call site. Home: 1 = image pool, 2 = hero,
 3 = discover tiles, 4 = selected-items fragment (add `&selected_items=1`). Search:
-1 = parseParams, 2 = computeResultIds, 3 = pageResults, 4 = decadeFacets, 5 = domainFacets,
-6 = eventTypeFacets (6 runs everything).
+1 = parseParams, 2 = computeResultIds, 3 = pageResults, 4 = decadeFacets, 5 = domainFacets
+(5 runs everything). Stages 4 and 5 include the facet counts.
 
 `irdebug` is shared by all three item-show partials — a request renders exactly one of
 them, so there is no ambiguity, but the stage numbers mean different things per template:
@@ -419,33 +419,45 @@ never duplicated into a role group. See `Relationships.md` §2–§4.
 ## Faceted search / results page
 
 The site search and its results page are implemented **theme-side**, deliberately **not** using
-the AdvancedSearch module's facets. Columns for *domain* and *event type* hold values that live
-on Events but must also filter Documents by walking the graph (Document → its Event → the
-Event's domain/type), which AdvancedSearch/Reference cannot facet across. Per-checkbox counts
-are intentionally omitted.
+the AdvancedSearch module's facets. The *domain* column holds values that live on Events but
+must also filter Documents by walking the graph (Document → its Event → the Event's domain),
+which AdvancedSearch/Reference cannot facet across. There is no event-type column any more
+(`etypes[]` was removed in December 2026).
+
+**Facet counts.** Each decade and domain checkbox shows `(N)`: the number of results the search
+would return with that entry as its column's only selection and every *other* column as it is,
+so ticking entries never changes the counts in their own column. Unticked entries with a count
+of 0 are hidden; ticked ones always show, so they can be unticked. Domain counts cover Events
+and Documents only, since the domain filter does not apply to People/Orgs; when neither type
+is selected (the column is disabled) both are counted. Counts are computed on the server for
+the submitted search, so ticking types in the open drawer does not update them until
+**סינון** is pressed. Each count re-runs the result resolution with the state swapped
+(`resolveWith()`), with `scalarIds()` memoized per query. The People/Org decade counts read
+every dated Event once per request (`loadEventLinks()`, ~500 Events), which is the main cost:
+measure with `fsdebug=4`.
 
 **Pieces:**
 - `helper/FacetedSearch.php` — all query logic. Parses the request, does a *resolve-then-union*
-  of id-only (scalar) item queries per selected type, returns the paged results plus the four
-  facet value lists. It **reuses `ItemRelations` constants/traversal rules and must not fork
-  them** (same policy as SecondDegreeResources below). Distinct facet values come from the
-  Reference module.
-- `view/common/search-results.phtml` — the results layout (4-column filter drawer + result grid
+  of id-only (scalar) item queries per selected type, returns the paged results plus the
+  type list and the counted decade and domain lists. It **reuses `ItemRelations`
+  constants/traversal rules and must not fork them** (same policy as SecondDegreeResources
+  below). Candidate decade and domain values come from the Reference module.
+- `view/common/search-results.phtml` — the results layout (3-column filter drawer + result grid
   + pager). Rendered by a branch in `view/omeka/site/item/browse.phtml` when search params are
   present (item-set / plain browse are unaffected). The result cards themselves come from the
   shared `view/common/archive-item-card.phtml` (see **Thumbnail titles and the shared card**).
 - `view/common/site-header.phtml` — the search panel form and its content-type links feed the
   results page, as does the home hero's search form.
-- `asset/js/site.js` → `setupSearchFilters()` — filter-drawer toggle and gating of the domain /
-  event-type columns.
+- `asset/js/site.js` → `setupSearchFilters()` — filter-drawer toggle and gating of the domain
+  column.
 
 **Param scheme** (on the item browse route): `q` (title *contains*, property `dcterms:title`
 type `in`), `types[]` (template ids 17/16/15/18 = People/Events/Documents/Organizations),
-`decades[]` (start year, or `none`), `domains[]` (`cidoc:P19i_was_made_for`, custom vocab #9), `etypes[]`
-(`dcterms:type`). Domain/event-type columns are active only when Events(16) or Documents(15) are
-selected; a Document is matched through the Event it relates to. Decade for People/Orgs is
-derived from their related Events. Event *domain* lives in `cidoc:P19i_was_made_for` (only on
-events whose `dcterms:type` = אירוע); event *type* is in `dcterms:type`.
+`decades[]` (start year, or `none`), `domains[]` (`cidoc:P19i_was_made_for`, custom vocab #9,
+or `none`). The domain column is active only when Events(16) or Documents(15) are selected; a
+Document is matched through the Event it relates to. Decade for People/Orgs is derived from
+their related Events. Event *domain* lives in `cidoc:P19i_was_made_for` (only on events whose
+`dcterms:type` = אירוע).
 
 Both `decades[]` and `domains[]` accept the value `none` (`FacetedSearch::NONE`), shown as the
 last checkbox in its column (ללא תאריך / ללא תחום) and OR'd with the other values:

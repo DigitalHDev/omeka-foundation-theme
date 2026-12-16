@@ -17,11 +17,12 @@ $query = $this->params()->fromQuery();
 // home hero search, the search panel, or a panel content-type link). Item-set
 // browse pages keep the original layout below.
 // ---------------------------------------------------------------------------
-$searchKeys = ['q', 'types', 'decades', 'domains', 'etypes', 'resource_template_id', 'property'];
+$searchKeys = ['q', 'types', 'decades', 'domains', 'resource_template_id', 'property'];
 if (!isset($itemSet) && array_intersect($searchKeys, array_keys($query))) {
     // Perf probe: ?fsdebug=N&probe=TOKEN (see helper/PerfProbe.php). Stages:
     //   1 = parseParams, 2 = computeResultIds, 3 = pageResults,
-    //   4 = decadeFacets, 5 = domainFacets, 6 = eventTypeFacets (6 = full run).
+    //   4 = decadeFacets, 5 = domainFacets (5 = full run). Both facet stages
+    //   include their counts.
     $probe = $this->PerfProbe()->begin('fsdebug');
     $search = $this->FacetedSearch();
     if ($probe->active()) {
@@ -30,7 +31,6 @@ if (!isset($itemSet) && array_intersect($searchKeys, array_keys($query))) {
         $probe->stage(3, 'pageResults', count($search->pageResults()));
         $probe->stage(4, 'decadeFacets', count($search->decadeFacets()));
         $probe->stage(5, 'domainFacets', count($search->domainFacets()));
-        $probe->stage(6, 'eventTypeFacets', count($search->eventTypeFacets()));
     }
     echo $this->partial('common/search-results', ['search' => $search]);
     return;

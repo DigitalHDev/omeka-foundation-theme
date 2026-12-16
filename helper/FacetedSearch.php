@@ -8,12 +8,12 @@ use Laminas\View\Helper\AbstractHelper;
  *
  * Backs the unified results page (designs/search.html) reached from the header
  * search-bar, the slide-in search panel, and the hamburger item-type links. It
- * searches item TITLES with "contains" and narrows by four columns: item type,
- * decade, domain and event type.
+ * searches item TITLES with "contains" and narrows by three columns: item type,
+ * decade and domain.
  *
- * Domains (cidoc:P19i_was_made_for) and event types (dcterms:type) live on
- * Events, so for Documents they are applied through the data graph
- * (Document -> its Event -> the Event's domain/type). The traversal RULES are
+ * Domains (cidoc:P19i_was_made_for) live on Events, so for Documents they are
+ * applied through the data graph (Document -> its Event -> the Event's domain).
+ * The traversal RULES are
  * kept identical to ItemRelations / SecondDegreeResources and MUST NOT be forked
  * (see the SecondDegreeResources policy in CLAUDE.md):
  *
@@ -22,9 +22,17 @@ use Laminas\View\Helper\AbstractHelper;
  *                         (ItemRelations::ROLE_PROPS)
  *   - Event    -> Org   : Event references the Org via dcterms:relation (13)
  *
- * The four columns combine as: across columns = AND, within a column = OR. OR
+ * The columns combine as: across columns = AND, within a column = OR. OR
  * groups are resolved as separate id-only (scalar) queries and combined with PHP
- * set operations, so only the visible page is ever hydrated.
+ * set operations, so only the visible page is ever hydrated (plus, for the
+ * People/Org decade counts, the dated Events - see resourcesConnectedToEvents()).
+ *
+ * Facet counts: each decade / domain entry carries the number of results the
+ * search would return with that entry as the column's only selection and every
+ * OTHER column as it is (so a column's own selections never change its counts).
+ * Unticked entries with a count of 0 are hidden; ticked ones always show.
+ * Domain counts cover Events and Documents only, because the domain filter does
+ * not apply to People/Orgs.
  *
  * The decade and domain columns each carry a "none" entry (value self::NONE):
  *
@@ -45,7 +53,6 @@ class FacetedSearch extends AbstractHelper
 
     const PROP_TITLE = 'dcterms:title';
     const PROP_DATE = 'dcterms:date';
-    const PROP_TYPE = 'dcterms:type';
     const PROP_RELATION = 'dcterms:relation';
     const PROP_DOMAIN = 'cidoc:P19i_was_made_for';
 
@@ -60,6 +67,10 @@ class FacetedSearch extends AbstractHelper
 
     /** Param value of the "no date" / "no domain" entries in decades[] and domains[]. */
     const NONE = 'none';
+
+    /** Labels of the NONE entries in the decade and domain columns. */
+    const LABEL_UNDATED = 'ללא תאריך';
+    const LABEL_NO_DOMAIN = 'ללא תחום';
 
     /**
      * The selectable item types, in right-to-left display order (per design):
@@ -85,7 +96,6 @@ class FacetedSearch extends AbstractHelper
     protected $undated = false;
     protected $domains = [];
     protected $noDomain = false;
-    protected $etypes = [];
     protected $page = 1;
     protected $perPage = 24;
 
@@ -94,6 +104,19 @@ class FacetedSearch extends AbstractHelper
 
     /** @var array Memoized Event id lists, keyed by query. */
     protected $eventCache = [];
+
+    /** @var array Memoized scalarIds() results, keyed by serialized query. */
+    protected $scalarCache = [];
+
+    /**
+     * @var array Memoized Event -> linked resource ids, per Event id:
+     *   [eventId => ['person' => int[], 'org' => int[]]]
+     */
+    protected $eventLinks = [];
+
+    /** @var array|null Memoized facet entry lists. */
+    protected $decadeFacetList = null;
+    protected $domainFacetList = null;
 
     public function __invoke()
     {
@@ -126,7 +149,6 @@ class FacetedSearch extends AbstractHelper
         $domains = $this->stringList($query['domains'] ?? []);
         $this->noDomain = in_array(self::NONE, $domains, true);
         $this->domains = array_values(array_diff($domains, [self::NONE]));
-        $this->etypes = $this->stringList($query['etypes'] ?? []);
 
         $this->page = max(1, (int) ($query['page'] ?? 1));
     }
@@ -183,12 +205,7 @@ class FacetedSearch extends AbstractHelper
         return $this->noDomain ? array_merge($this->domains, [self::NONE]) : $this->domains;
     }
 
-    public function selectedEventTypes(): array
-    {
-        return $this->etypes;
-    }
-
-    /** True when domain/event-type columns are active (Events and/or Documents selected). */
+    /** True when the domain column is active (Events and/or Documents selected). */
     public function domainColumnsEnabled(): bool
     {
         return in_array(self::TPL_EVENT, $this->types, true)
@@ -243,15 +260,23 @@ class FacetedSearch extends AbstractHelper
 
     protected function computeResultIds(): array
     {
-        if ($this->resultIds !== null) {
-            return $this->resultIds;
+        if ($this->resultIds === null) {
+            $this->resultIds = $this->resolveIds();
         }
+        return $this->resultIds;
+    }
 
+    /**
+     * Resolve the result ids from the current filter state. Not memoized: the
+     * facet counts call it (through resolveWith()) with the state swapped.
+     */
+    protected function resolveIds(): array
+    {
         $eventConstraintActive = $this->domainColumnsEnabled()
-            && (!empty($this->domains) || $this->noDomain || !empty($this->etypes));
+            && (!empty($this->domains) || $this->noDomain);
 
-        // E: events matching the selected domain(s) AND event type(s).
-        $eventSet = $eventConstraintActive ? $this->eventsMatchingDomainType() : null;
+        // E: events matching the selected domain(s).
+        $eventSet = $eventConstraintActive ? $this->eventsMatchingDomain() : null;
         // Events whose own date falls in the selected decade(s) (for People/Org derivation).
         $eventsInDecade = $this->decades ? $this->eventsInDecades($this->decades) : null;
 
@@ -261,16 +286,34 @@ class FacetedSearch extends AbstractHelper
                 $all[$id] = true;
             }
         }
+        return array_keys($all);
+    }
 
-        $this->resultIds = array_keys($all);
-        return $this->resultIds;
+    /**
+     * resolveIds() with some filter properties temporarily overridden, e.g.
+     * ['decades' => [1990], 'undated' => false]. The state is restored after.
+     */
+    protected function resolveWith(array $overrides): array
+    {
+        $saved = [];
+        foreach ($overrides as $prop => $value) {
+            $saved[$prop] = $this->$prop;
+            $this->$prop = $value;
+        }
+        try {
+            return $this->resolveIds();
+        } finally {
+            foreach ($saved as $prop => $value) {
+                $this->$prop = $value;
+            }
+        }
     }
 
     protected function idsForType(int $tpl, ?array $eventSet, ?array $eventsInDecade, bool $eventConstraintActive): array
     {
         switch ($tpl) {
             case self::TPL_EVENT:
-                // Own title + own decade, then intersect with the domain/type set.
+                // Own title + own decade, then intersect with the domain set.
                 $base = $this->ownBase($tpl);
                 if ($eventConstraintActive) {
                     $base = array_values(array_intersect($base, $eventSet ?? []));
@@ -287,7 +330,7 @@ class FacetedSearch extends AbstractHelper
 
             case self::TPL_PERSON:
             case self::TPL_ORGANIZATION:
-                // Title only; decade is derived from connected events. No domain/type.
+                // Title only; decade is derived from connected events. No domain.
                 $base = $this->scalarIds($this->typeQuery($tpl));
                 if (!$this->decades && !$this->undated) {
                     return $base;
@@ -351,63 +394,37 @@ class FacetedSearch extends AbstractHelper
     }
 
     /**
-     * Events (template 16) matching the selected domain(s) AND event type(s).
-     * Each value is its own OR group resolved as a scalar query; groups are
-     * combined with intersection.
+     * Events (template 16) matching the selected domain(s), plus the Events with
+     * no domain when "no domain" is ticked. Each value is resolved as its own
+     * scalar query and the results unioned.
      */
-    protected function eventsMatchingDomainType(): array
+    protected function eventsMatchingDomain(): array
     {
-        $sets = [];
-        if (!empty($this->domains) || $this->noDomain) {
-            $set = $this->domains ? $this->eventsByPropertyValues(self::PROP_DOMAIN, $this->domains) : [];
-            if ($this->noDomain) {
-                $set = array_values(array_unique(array_merge($set, $this->eventsWhere(self::PROP_DOMAIN, 'nex'))));
-            }
-            $sets[] = $set;
+        $set = $this->domains ? $this->eventsByPropertyValues(self::PROP_DOMAIN, $this->domains) : [];
+        if ($this->noDomain) {
+            $set = array_values(array_unique(array_merge($set, $this->eventsWhere(self::PROP_DOMAIN, 'nex'))));
         }
-        if (!empty($this->etypes)) {
-            $sets[] = $this->eventsByPropertyValues(self::PROP_TYPE, $this->etypes);
-        }
-        if (!$sets) {
-            return [];
-        }
-        $result = array_shift($sets);
-        foreach ($sets as $set) {
-            $result = array_values(array_intersect($result, $set));
-        }
-        return $result;
+        return $set;
     }
 
     /**
-     * Documents (among $base) that pass the domain / event-type filters through
-     * their related Events. A Document passes "no domain" when none of its
-     * related Events has a domain, so it is NOT enough for one of its Events to
-     * lack a domain: the no-domain Events are kept out of the related-events
-     * lookup and the Documents are found by subtraction instead.
+     * Documents (among $base) that pass the domain filter through their related
+     * Events. A Document passes "no domain" when none of its related Events has
+     * a domain, so it is NOT enough for one of its Events to lack a domain: the
+     * no-domain Events are kept out of the related-events lookup and the
+     * Documents are found by subtraction instead.
      */
     protected function documentsMatchingEventFilters(array $base): array
     {
-        $etypeEvents = $this->etypes ? $this->eventsByPropertyValues(self::PROP_TYPE, $this->etypes) : null;
-
-        if (!$this->domains && !$this->noDomain) {
-            return $this->documentsRelatedToEvents($etypeEvents ?? []);
-        }
-
         $ids = [];
         if ($this->domains) {
-            $events = $this->eventsByPropertyValues(self::PROP_DOMAIN, $this->domains);
-            if ($etypeEvents !== null) {
-                $events = array_values(array_intersect($events, $etypeEvents));
-            }
-            $ids = $this->documentsRelatedToEvents($events);
+            $ids = $this->documentsRelatedToEvents(
+                $this->eventsByPropertyValues(self::PROP_DOMAIN, $this->domains)
+            );
         }
         if ($this->noDomain) {
             $withDomain = $this->documentsRelatedToEvents($this->eventsWhere(self::PROP_DOMAIN, 'ex'));
-            $noDomain = array_diff($base, $withDomain);
-            if ($etypeEvents !== null) {
-                $noDomain = array_intersect($noDomain, $this->documentsRelatedToEvents($etypeEvents));
-            }
-            $ids = array_merge($ids, $noDomain);
+            $ids = array_merge($ids, array_diff($base, $withDomain));
         }
         return array_values(array_unique($ids));
     }
@@ -488,53 +505,93 @@ class FacetedSearch extends AbstractHelper
      * point at People through creator-role props and at Orgs through
      * dcterms:relation, so the events are read and their value-resources of the
      * requested template collected.
+     *
+     * Each Event is read at most once per request (see loadEventLinks()): the
+     * People/Org decade counts ask for every dated Event across their calls.
      */
     protected function resourcesConnectedToEvents(int $tpl, array $eventIds): array
     {
         if (!$eventIds) {
             return [];
         }
-        $query = ['id' => $eventIds];
-        if ($this->siteId) {
-            $query['site_id'] = $this->siteId;
-        }
-        $events = $this->api->search('items', $query)->getContent();
-
-        $rolePropIds = array_flip(self::ROLE_PROPS);
+        $this->loadEventLinks($eventIds);
+        $key = $tpl === self::TPL_PERSON ? 'person' : 'org';
         $ids = [];
-        foreach ($events as $event) {
-            foreach ($event->values() as $term => $propertyData) {
-                $propertyId = $propertyData['property']->id();
-                $isRelevant = $tpl === self::TPL_PERSON
-                    ? isset($rolePropIds[$propertyId])
-                    : ($term === self::PROP_RELATION);
-                if (!$isRelevant) {
-                    continue;
-                }
-                foreach ($propertyData['values'] as $value) {
-                    $linked = $value->valueResource();
-                    if ($linked
-                        && $linked->resourceTemplate()
-                        && $linked->resourceTemplate()->id() == $tpl
-                    ) {
-                        $ids[$linked->id()] = true;
-                    }
-                }
+        foreach ($eventIds as $eventId) {
+            foreach ($this->eventLinks[$eventId][$key] ?? [] as $id) {
+                $ids[$id] = true;
             }
         }
         return array_keys($ids);
     }
 
     /**
+     * Read the Events not yet in $this->eventLinks (one search) and record, per
+     * Event, the People it references through a role property and the Orgs it
+     * references through dcterms:relation.
+     */
+    protected function loadEventLinks(array $eventIds): void
+    {
+        $missing = array_values(array_diff($eventIds, array_keys($this->eventLinks)));
+        if (!$missing) {
+            return;
+        }
+        $query = ['id' => $missing];
+        if ($this->siteId) {
+            $query['site_id'] = $this->siteId;
+        }
+        $events = $this->api->search('items', $query)->getContent();
+
+        $rolePropIds = array_flip(self::ROLE_PROPS);
+        foreach ($missing as $eventId) {
+            // Ids the search did not return (outside the site) link to nothing.
+            $this->eventLinks[$eventId] = ['person' => [], 'org' => []];
+        }
+        foreach ($events as $event) {
+            $links = ['person' => [], 'org' => []];
+            foreach ($event->values() as $term => $propertyData) {
+                $propertyId = $propertyData['property']->id();
+                $isRole = isset($rolePropIds[$propertyId]);
+                $isRelation = $term === self::PROP_RELATION;
+                if (!$isRole && !$isRelation) {
+                    continue;
+                }
+                foreach ($propertyData['values'] as $value) {
+                    $linked = $value->valueResource();
+                    $template = $linked ? $linked->resourceTemplate() : null;
+                    if (!$template) {
+                        continue;
+                    }
+                    if ($isRole && $template->id() == self::TPL_PERSON) {
+                        $links['person'][$linked->id()] = $linked->id();
+                    }
+                    if ($isRelation && $template->id() == self::TPL_ORGANIZATION) {
+                        $links['org'][$linked->id()] = $linked->id();
+                    }
+                }
+            }
+            $this->eventLinks[$event->id()] = [
+                'person' => array_values($links['person']),
+                'org' => array_values($links['org']),
+            ];
+        }
+    }
+
+    /**
      * Run an id-only (scalar) item search and return a flat list of ids.
+     * Memoized per query: the facet counts re-run the same queries many times.
      *
      * @return int[]
      */
     protected function scalarIds(array $query): array
     {
         $query['return_scalar'] = 'id';
-        $content = $this->api->search('items', $query)->getContent();
-        return array_values(array_map('intval', $content));
+        $key = serialize($query);
+        if (!isset($this->scalarCache[$key])) {
+            $content = $this->api->search('items', $query)->getContent();
+            $this->scalarCache[$key] = array_values(array_map('intval', $content));
+        }
+        return $this->scalarCache[$key];
     }
 
     // ---- facet value lists (via the Reference module) ----------------------
@@ -550,12 +607,20 @@ class FacetedSearch extends AbstractHelper
     }
 
     /**
-     * Decade buckets present across Events and Documents, newest first:
-     * [['start' => 1990, 'label' => '1990-2000'], ...]. Photographs (20) are
-     * left out because the search never returns them.
+     * Decade checkboxes, newest first, then the "undated" entry:
+     * [['value' => 1990|'none', 'label' => '1990-2000', 'count' => int,
+     *   'selected' => bool], ...].
+     *
+     * Candidates are the decades of the Event and Document dates (Photographs
+     * are left out because the search never returns them). Each count is the
+     * result total with that decade as the only decade selected and the other
+     * columns unchanged; unticked entries with a count of 0 are dropped.
      */
     public function decadeFacets(): array
     {
+        if ($this->decadeFacetList !== null) {
+            return $this->decadeFacetList;
+        }
         $years = $this->referenceValues(
             self::PROP_DATE,
             [self::TPL_EVENT, self::TPL_DOCUMENT],
@@ -570,21 +635,74 @@ class FacetedSearch extends AbstractHelper
         }
         $starts = array_keys($decades);
         rsort($starts);
-        return array_map(function ($start) {
-            return ['start' => $start, 'label' => $start . '-' . ($start + 10)];
-        }, $starts);
+
+        // People/Orgs get their decade from Events: read every dated Event in
+        // one search up front instead of one search per decade.
+        if (array_intersect([self::TPL_PERSON, self::TPL_ORGANIZATION], $this->types)) {
+            $this->loadEventLinks($this->eventsWhere(self::PROP_DATE, 'ex'));
+        }
+
+        $entries = [];
+        foreach ($starts as $start) {
+            $entries[] = $this->facetEntry(
+                $start,
+                $start . '-' . ($start + 10),
+                count($this->resolveWith(['decades' => [$start], 'undated' => false])),
+                in_array($start, $this->decades, true)
+            );
+        }
+        $entries[] = $this->facetEntry(
+            self::NONE,
+            self::LABEL_UNDATED,
+            count($this->resolveWith(['decades' => [], 'undated' => true])),
+            $this->undated
+        );
+        return $this->decadeFacetList = array_values(array_filter($entries));
     }
 
-    /** Distinct domain values (custom vocab #9) present on Events. */
+    /**
+     * Domain checkboxes (custom vocab #9 values present on Events), then the
+     * "no domain" entry, in the same shape as decadeFacets().
+     *
+     * Counts cover Events and Documents only: the domain filter does not apply
+     * to People/Orgs, so counting them would add the same number to every
+     * entry. When neither Events nor Documents are selected (the column is
+     * disabled until one is ticked), both are counted.
+     */
     public function domainFacets(): array
     {
-        return $this->referenceValues(self::PROP_DOMAIN, [self::TPL_EVENT]);
+        if ($this->domainFacetList !== null) {
+            return $this->domainFacetList;
+        }
+        $types = array_values(array_intersect($this->types, [self::TPL_EVENT, self::TPL_DOCUMENT]))
+            ?: [self::TPL_EVENT, self::TPL_DOCUMENT];
+
+        $entries = [];
+        foreach ($this->referenceValues(self::PROP_DOMAIN, [self::TPL_EVENT]) as $domain) {
+            $domain = (string) $domain;
+            $entries[] = $this->facetEntry(
+                $domain,
+                $domain,
+                count($this->resolveWith(['types' => $types, 'domains' => [$domain], 'noDomain' => false])),
+                in_array($domain, $this->domains, true)
+            );
+        }
+        $entries[] = $this->facetEntry(
+            self::NONE,
+            self::LABEL_NO_DOMAIN,
+            count($this->resolveWith(['types' => $types, 'domains' => [], 'noDomain' => true])),
+            $this->noDomain
+        );
+        return $this->domainFacetList = array_values(array_filter($entries));
     }
 
-    /** Distinct event-type values present on Events. */
-    public function eventTypeFacets(): array
+    /** One facet entry, or null when it is unticked and would return nothing. */
+    protected function facetEntry($value, string $label, int $count, bool $selected): ?array
     {
-        return $this->referenceValues(self::PROP_TYPE, [self::TPL_EVENT]);
+        if ($count === 0 && !$selected) {
+            return null;
+        }
+        return ['value' => $value, 'label' => $label, 'count' => $count, 'selected' => $selected];
     }
 
     /**
