@@ -453,14 +453,15 @@ class FacetedSearch extends AbstractHelper
     }
 
     /**
-     * Decade buckets present across Events, Documents and Photographs, newest
-     * first: [['start' => 1990, 'label' => '1990-2000'], ...].
+     * Decade buckets present across Events and Documents, newest first:
+     * [['start' => 1990, 'label' => '1990-2000'], ...]. Photographs (20) are
+     * left out because the search never returns them.
      */
     public function decadeFacets(): array
     {
         $years = $this->referenceValues(
             self::PROP_DATE,
-            [self::TPL_EVENT, self::TPL_DOCUMENT, self::TPL_PHOTOGRAPH],
+            [self::TPL_EVENT, self::TPL_DOCUMENT],
             true
         );
         $decades = [];
