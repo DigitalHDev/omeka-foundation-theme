@@ -69,6 +69,9 @@ $resultsTitle = $term !== ''
                     <?php echo in_array($decade['start'], $selectedDecades, true) ? 'checked' : ''; ?>>
                     <?php echo $escape($decade['label']); ?></label>
                 <?php endforeach; ?>
+                <label><input type="checkbox" name="decades[]" value="<?php echo $escape($search::NONE); ?>"
+                    <?php echo in_array($search::NONE, $selectedDecades, true) ? 'checked' : ''; ?>>
+                    ללא תאריך</label>
             </div>
 
             <div class="filter-col filter-col-domains<?php echo $domainsEnabled ? '' : ' col-disabled'; ?>">
@@ -79,6 +82,10 @@ $resultsTitle = $term !== ''
                     <?php echo $domainsEnabled ? '' : 'disabled'; ?>>
                     <?php echo $escape($domain); ?></label>
                 <?php endforeach; ?>
+                <label><input type="checkbox" name="domains[]" value="<?php echo $escape($search::NONE); ?>"
+                    <?php echo in_array($search::NONE, $selectedDomains, true) ? 'checked' : ''; ?>
+                    <?php echo $domainsEnabled ? '' : 'disabled'; ?>>
+                    ללא תחום</label>
             </div>
 
             <div class="filter-col filter-col-etypes<?php echo $domainsEnabled ? '' : ' col-disabled'; ?>">

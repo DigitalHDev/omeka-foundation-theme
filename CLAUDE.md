@@ -441,11 +441,23 @@ are intentionally omitted.
 
 **Param scheme** (on the item browse route): `q` (title *contains*, property `dcterms:title`
 type `in`), `types[]` (template ids 17/16/15/18 = People/Events/Documents/Organizations),
-`decades[]` (start year), `domains[]` (`cidoc:P19i_was_made_for`, custom vocab #9), `etypes[]`
+`decades[]` (start year, or `none`), `domains[]` (`cidoc:P19i_was_made_for`, custom vocab #9), `etypes[]`
 (`dcterms:type`). Domain/event-type columns are active only when Events(16) or Documents(15) are
 selected; a Document is matched through the Event it relates to. Decade for People/Orgs is
 derived from their related Events. Event *domain* lives in `cidoc:P19i_was_made_for` (only on
 events whose `dcterms:type` = אירוע); event *type* is in `dcterms:type`.
+
+Both `decades[]` and `domains[]` accept the value `none` (`FacetedSearch::NONE`), shown as the
+last checkbox in its column (ללא תאריך / ללא תחום) and OR'd with the other values:
+
+- `decades[]=none` — Events/Documents with no `dcterms:date` of their own; People/Orgs credited
+  by no dated Event, including those with no Event at all.
+- `domains[]=none` — Events with no domain (so every Event whose type is not אירוע); Documents
+  none of whose related Events has a domain, including Documents related to no Event. A
+  Document related to one Event with a domain and one without does **not** match.
+
+The decade list itself comes from Events and Documents only; Photographs are left out because
+the search never returns them.
 
 **Open items:** merged-list sort is `dcterms:date` asc (undated resources sort first under
 MySQL); Photographs (template 20) are currently folded into Documents rather than shown as their
