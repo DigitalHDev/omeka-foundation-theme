@@ -50,6 +50,13 @@ if ($this->identity() && $this->userIsAllowed('Omeka\Controller\Admin\Index', 'i
                 <a href="#">מדיניות פרטיות</a>
                 <a href="#">מדיניות נגישות</a>
             </nav>
+            <?php if ($adminLinks): ?>
+            <nav class="footer-links footer-admin" aria-label="ניהול">
+                <?php foreach ($adminLinks as $link): ?>
+                <a href="<?php echo $escape($link['url']); ?>" target="_blank" rel="noopener"><?php echo $escape($link['label']); ?></a>
+                <?php endforeach; ?>
+            </nav>
+            <?php endif; ?>
         </div>
 
         <div class="footer-meta">
@@ -60,13 +67,5 @@ if ($this->identity() && $this->userIsAllowed('Omeka\Controller\Admin\Index', 'i
                 <a href="https://he-il.facebook.com/benyaminiceramics/" target="_blank" rel="noopener" aria-label="Facebook"><i class="ph-light ph-facebook-logo"></i></a>
             </div>
         </div>
-
-        <?php if ($adminLinks): ?>
-        <nav class="footer-admin" aria-label="ניהול">
-            <?php foreach ($adminLinks as $link): ?>
-            <a href="<?php echo $escape($link['url']); ?>"><?php echo $escape($link['label']); ?></a>
-            <?php endforeach; ?>
-        </nav>
-        <?php endif; ?>
     </div>
 </footer>

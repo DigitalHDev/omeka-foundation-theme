@@ -198,9 +198,10 @@ Beit Benyamini partner logo (`asset/img/benyamini-logo.svg`) above the social ic
 footer no longer lists content types.
 
 For a logged-in user who may open the admin (`userIsAllowed('Omeka\Controller\Admin\Index',
-'index')`, the same check as core `UserBar`), the footer adds a full-width `.footer-admin`
-row: ממשק ניהול (admin dashboard) and, on an item show page, עריכת הפריט (that item's admin
-edit page, only if `userIsAllowed('edit')`). The footer is rendered by the layout and has no
+'index')`, the same check as core `UserBar`), the footer adds a `.footer-links.footer-admin`
+column beside the general links: ממשק ניהול (admin dashboard) and, on an item show page,
+עריכת הפריט (that item's admin edit page, only if `userIsAllowed('edit')`). Both open in a
+new tab. The footer is rendered by the layout and has no
 `$item`, so the item id is read from the route (`__CONTROLLER__` = item, action show). This
 is independent of the site's "show user bar" setting.
 
