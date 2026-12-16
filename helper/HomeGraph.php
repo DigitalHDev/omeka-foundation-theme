@@ -21,7 +21,7 @@ use Omeka\Api\Representation\AbstractResourceEntityRepresentation;
  *   $graph    = $this->homeGraph();
  *   $pool     = $graph->imagePool(120);
  *   $tile     = $graph->discoverTile(HomeGraph::TPL_PERSON, $pool);
- *   $selected = $graph->itemSetPool(4211, 32);
+ *   $selected = $graph->orgDescendantPool(4211, 32);
  */
 class HomeGraph extends AbstractHelper
 {
@@ -204,28 +204,42 @@ class HomeGraph extends AbstractHelper
     }
 
     /**
-     * Image-bearing Documents and Photographs that are grandchildren of the
-     * Organizations in an item set: Org <- Event <- Document/Photograph. Both
-     * edges are dcterms:relation (13) pointing "up", so both hops are reverse
-     * (subject) lookups — the same rule as ItemRelations::events() and
-     * ItemRelations::relatedByTemplate().
+     * Documents and Photographs connected to the Organizations in an item set,
+     * for the home page's "Selected items" grid. Two routes per Organization:
      *
-     * Organizations and Events are sampled per request so the section varies
-     * between loads. Every reverse lookup targets a single id (one indexed
-     * `res` clause, the same query shape as ItemRelations::subjects()).
-     * Batching the second hop into one OR'd query per Organization was tried
-     * and reverted: see optimization.md 2.3. Many cheap single-target lookups
-     * beat one OR'd join here, so do not "optimize" this back without
-     * measuring the fragment first.
+     *   1. Direct: media that credit the Org themselves, through any of
+     *      ItemRelations::DIRECT_DOC_PROPS (the Organization page's own "מדיה"
+     *      rule), Documents and Photographs alike.
+     *   2. Through Events: the Org's Events, found as ItemRelations::events()
+     *      finds them (dcterms:relation 13 OR any of ROLE_PROPS), then the
+     *      media that reference a sampled Event through dcterms:relation (13).
+     *
+     * Every lookup is a reverse (subject) lookup on ONE property and ONE target,
+     * the same query shape as ItemRelations::subjects(). Batching lookups into
+     * an OR'd query was tried and reverted: see optimization.md 2.3. Many cheap
+     * single-target lookups beat one OR'd join here, so do not "optimize" this
+     * back without measuring the fragment first. The cost is about one lookup
+     * per (property, template) for each sampled Org, plus two per sampled Event.
+     *
+     * At most half of an Org's bucket comes from route 1, so an Org with many
+     * publications of its own still shows media from its Events.
+     *
+     * No Event is visited twice: an Event reached through both 13 and a role
+     * property counts once for its Org, and an Event shared by two sampled
+     * Orgs (one hosts, the other supports, say) is left to the Org that
+     * reached it first. A Document or Photograph reached by several routes is
+     * likewise kept once.
      *
      * Results are collected into one bucket per Organization and then
      * interleaved round-robin, so the first screenful shows as many different
-     * Organizations as possible rather than everything from whichever org
-     * happens to have the most Events.
+     * Organizations as possible.
+     *
+     * An item with no large thumbnail of its own gets its template's
+     * ResourcePlaceholder image (isPlaceholder = true).
      *
      * @param int $itemSetId Item set holding the Organizations.
-     * @param int $limit Number of image-bearing items wanted.
-     * @return array[] Each: ['item' => rep, 'imageUrl' => string]
+     * @param int $limit Number of items wanted.
+     * @return array[] Each: ['item' => rep, 'imageUrl' => string, 'isPlaceholder' => bool]
      */
     public function orgDescendantPool($itemSetId, $limit = 32)
     {
@@ -235,30 +249,59 @@ class HomeGraph extends AbstractHelper
             return [];
         }
 
+        // Via plugin(): the helper's class file is only loaded by its factory.
+        $relations = $this->getView()->plugin('ItemRelations');
+        $directProps = $relations::DIRECT_DOC_PROPS;
+        $eventProps = array_merge([$relations::PROP_RELATION], $relations::ROLE_PROPS);
+        $mediaTemplates = [self::TPL_DOCUMENT, self::TPL_PHOTOGRAPH];
+
         // Oversample per org so a bucket can still fill the round-robin after
-        // duplicates and thumbnail-less items drop out.
+        // duplicates and unusable items drop out.
         $perOrg = (int) ceil($limit / count($orgIds)) * 2;
+        $directMax = (int) ceil($perOrg / 2);
         $eventsPerOrg = max(self::EVENTS_PER_ORG, (int) ceil(self::EVENT_BUDGET / count($orgIds)));
 
         $buckets = [];
         $queried = 0;
+        $seenEvents = [];
         foreach ($orgIds as $orgId) {
-            $eventIds = $this->sample(
-                $this->subjectIdsFor($orgId, self::TPL_EVENT, self::PROP_RELATION),
-                $eventsPerOrg
-            );
-            $ids = [];
-            foreach ($eventIds as $eventId) {
-                foreach ([self::TPL_DOCUMENT, self::TPL_PHOTOGRAPH] as $tpl) {
-                    foreach ($this->subjectIdsFor($eventId, $tpl, self::PROP_RELATION, ['has_media' => 1]) as $id) {
+            // 1. Media that credit the Organization directly.
+            $direct = [];
+            foreach ($mediaTemplates as $tpl) {
+                foreach ($directProps as $pid) {
+                    foreach ($this->subjectIdsFor($orgId, $tpl, $pid) as $id) {
+                        $direct[$id] = true;
+                    }
+                    $queried++;
+                }
+            }
+            $ids = array_fill_keys($this->sample(array_keys($direct), $directMax), true);
+
+            // 2. Media of the Organization's Events. Keyed by id, so an Event
+            // linked through more than one property counts once; Events an
+            // earlier Org already reached are skipped.
+            $eventIds = [];
+            foreach ($eventProps as $pid) {
+                foreach ($this->subjectIdsFor($orgId, self::TPL_EVENT, $pid) as $id) {
+                    if (!isset($seenEvents[$id])) {
+                        $eventIds[$id] = true;
+                    }
+                }
+                $queried++;
+            }
+            foreach ($this->sample(array_keys($eventIds), $eventsPerOrg) as $eventId) {
+                if (count($ids) >= $perOrg) {
+                    break;
+                }
+                $seenEvents[$eventId] = true;
+                foreach ($mediaTemplates as $tpl) {
+                    foreach ($this->subjectIdsFor($eventId, $tpl, self::PROP_RELATION) as $id) {
                         $ids[$id] = true;
                     }
                     $queried++;
                 }
-                if (count($ids) >= $perOrg) {
-                    break;
-                }
             }
+
             if ($ids) {
                 $buckets[] = $this->sample(array_keys($ids), $perOrg);
             }
@@ -271,37 +314,7 @@ class HomeGraph extends AbstractHelper
         $ordered = array_slice($this->roundRobin($buckets), 0, self::CANDIDATE_CAP);
         $this->mark('candidates interleaved', count($ordered));
 
-        $selected = $this->hydrateInOrder($ordered, $limit);
-        $this->mark('selected items hydrated', count($selected));
-        return $selected;
-    }
-
-    /**
-     * Random items of any template that belong to an item set, each with an
-     * image (own or placeholder): the home page's "Selected items" grid.
-     *
-     * One id-only query for the set, a random sample of at most CANDIDATE_CAP
-     * ids, then the first $limit of them are hydrated. An item with no large
-     * thumbnail of its own gets its template's ResourcePlaceholder image and
-     * isPlaceholder = true; only an item whose template has no placeholder
-     * is dropped.
-     *
-     * @param int $itemSetId
-     * @param int $limit
-     * @return array[] Each: ['item' => rep, 'imageUrl' => string, 'isPlaceholder' => bool]
-     */
-    public function itemSetPool($itemSetId, $limit = 32)
-    {
-        $query = ['item_set_id' => $itemSetId];
-        if ($this->siteId) {
-            $query['site_id'] = $this->siteId;
-        }
-        $ids = $this->sample($this->scalarIds($query), self::CANDIDATE_CAP);
-        $this->mark('set items sampled', count($ids));
-        if (!$ids) {
-            return [];
-        }
-        $selected = $this->hydrateInOrder($ids, $limit, true);
+        $selected = $this->hydrateInOrder($ordered, $limit, true);
         $this->mark('selected items hydrated', count($selected));
         return $selected;
     }

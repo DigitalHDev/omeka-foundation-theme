@@ -6,7 +6,8 @@
  *      q / types[] params) beside a random banner image from the banner item
  *   2. Content types grid (one image-bearing item per type + live counts),
  *      in the standard content-type order (ResourceTypeLabel::CONTENT_TYPES)
- *   3. Selected items masonry (items of any type in item set 4211, with a
+ *   3. Selected items masonry (Documents/Photographs connected to the
+ *      Organizations in item set 4211, directly or through their Events; a
  *      type placeholder when imageless), each caption led by its type name
  */
 $escape = $this->plugin('escapeHtml');
@@ -28,7 +29,7 @@ $typeUrl = function ($id) use ($browseUrl) {
     return $browseUrl . '?resource_template_id[0]=' . $id;
 };
 
-$selectedItemSetId = 4211; // Item set supplying the "Selected items" grid.
+$selectedItemSetId = 4211; // Organizations whose media fill the "Selected items" grid.
 $bannerItemId = 4248; // Item whose attached media supply the hero banner images.
 $selectedMax = 32;    // 4 batches of 8.
 
@@ -37,7 +38,7 @@ $selectedMax = 32;    // 4 batches of 8.
 // into the masonry grid, so the first paint does not wait on the graph walk.
 // Themes cannot register routes, hence the same-page fragment.
 if ($this->params()->fromQuery('selected_items')) {
-    $selected = $graph->itemSetPool($selectedItemSetId, $selectedMax);
+    $selected = $graph->orgDescendantPool($selectedItemSetId, $selectedMax);
     $probe->stage(4, 'selected items', count($selected));
     while (ob_get_level()) {
         ob_end_clean();

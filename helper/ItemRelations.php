@@ -64,8 +64,9 @@ class ItemRelations extends AbstractHelper
     /**
      * Document -> Agent *credit* properties, used only to list an Organization's
      * own publications (Relationships.md §3). This is a first-degree edge and is
-     * NOT part of the Event-mediated traversal above; it is read exclusively by
-     * directDocuments(), which is Organization-only.
+     * NOT part of the Event-mediated traversal above. Read by directDocuments(),
+     * which is Organization-only, and by HomeGraph::orgDescendantPool() for the
+     * home page's "Selected items" grid (Documents and Photographs there).
      *
      * Site-wide only 13, 515 and 501 currently carry Organization values; the
      * remaining role properties are person-only in the present data but are
