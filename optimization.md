@@ -555,14 +555,26 @@ only to read its template (1.3–3.1s), plus ~1.5s of PHP and a 6MB → 42MB mem
 own-date decade queries (`yrgte`/`yrlte`, ~55ms each) added ~1.7s. The Document-by-Event
 batches in the domain counts, the first suspect, were cheap: stage 5 was 0.35s.
 
-**Fix:** `FacetedSearch::agentsLinkedFromEvents()` asks the question in one id-only query
-per decade with AdvancedSearch's `lkq` type ("is linked with resources matching query"),
-which compiles to a single values join with `resource IN (SELECT value_resource_id …
-WHERE resource_id IN (<Event ids>) AND property_id IN (<props>))`. Same edges as before
-(People via `ROLE_PROPS`, Orgs via 13 only), no Event hydrated, and the Event count adds no
-joins. Validated before writing it: People credited by any dated Event through the public API
-over loopback took **0.20s** including bootstrap and returned 1,590; the live page's
-`types[]=17` "undated" count was 357 = 1,947 site People − 1,590, so the two paths agree.
+**Fix:** `FacetedSearch::agentsLinkedFromEvents()` resolves the decade's Event ids (one
+memoized scalar query) and asks the question in one id-only query with AdvancedSearch's
+`lres` type ("is linked with resource with ID", an id array), which compiles to a single
+values join with `resource IN (SELECT value_resource_id … WHERE resource_id IN (<Event ids>)
+AND property_id IN (<props>))`. Same edges as before (People via `ROLE_PROPS`, Orgs via 13
+only), no Event hydrated, and the Event count adds no joins. Validated with the equivalent
+`lkq` form: People credited by any dated Event through the public API over loopback took
+**0.20s** including bootstrap and returned 1,590; the live page's `types[]=17` "undated"
+count was 357 = 1,947 site People − 1,590, and after deploy the `types[]=18` decade counts
+matched the old code's exactly (8/11/25/24/23/16/5/2, undated 120).
+
+**`lkq` was shipped first (fff902f) and broke every search with a title term.** AdvancedSearch
+resolves an `lkq` subquery with a nested `$api->search()` on the same items adapter
+(`SearchResources.php`, "TODO Use a subquery"), and core resets the adapter's placeholder
+counter at the start of every search (`AbstractEntityAdapter::search()`, `$this->index = 0`).
+The outer query then hands out a placeholder name it has already bound, and the `lkq` id
+array overwrote the title clause's `LIKE` parameter: `SQLSTATE[21000] 1241 Operand should
+contain 1 column(s)`. The checks above had no title term, so nothing was bound before the
+`lkq` clause and they passed. `lres` takes the ids directly and runs no nested search.
+**Do not use `lkq` or `resq` in a query with any other parameter-binding clause.**
 
 **After:** _to be measured after deploy._
 

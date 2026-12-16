@@ -25,7 +25,7 @@ use Laminas\View\Helper\AbstractHelper;
  * The columns combine as: across columns = AND, within a column = OR. OR
  * groups are resolved as separate id-only (scalar) queries and combined with PHP
  * set operations, so only the visible page is ever hydrated. People/Orgs reach
- * their decade through Events with AdvancedSearch's "lkq" query type (see
+ * their decade through Events with AdvancedSearch's "lres" query type (see
  * agentsLinkedFromEvents()), so no Event is hydrated either.
  *
  * Facet counts: each decade / domain entry carries the number of results the
@@ -506,17 +506,23 @@ class FacetedSearch extends AbstractHelper
      * creator-role property (ROLE_PROPS), Orgs through dcterms:relation only
      * (see Relationships.md, known inconsistencies, item 4).
      *
-     * One id-only query using AdvancedSearch's "lkq" type ("is linked with
-     * resources matching query"). It compiles to a single values join with
-     * `resource IN (SELECT value_resource_id FROM value WHERE resource_id IN
-     * (<matching Event ids>) AND property_id IN (<props>))`, the Event ids bound
+     * The Event ids are resolved first (one memoized scalar query), then the
+     * Agents in one id-only query using AdvancedSearch's "lres" type ("is
+     * linked with resource with ID", an id array). It compiles to a single
+     * values join with `resource IN (SELECT value_resource_id FROM value WHERE
+     * resource_id IN (<Event ids>) AND property_id IN (<props>))`, the ids bound
      * as one array parameter, so no Event is hydrated and the number of Events
      * adds no joins (cf. the 61-join limit in documentsRelatedToEvents()).
      * It replaces reading every dated Event's values, which cost ~2,300 lazy-load
      * queries and 7-12s per request (optimization.md, 2026-12-16).
      *
-     * "lkq" takes its subquery as a URL-encoded string: an array would be
-     * flattened by the module's value cleaning.
+     * Do NOT use "lkq" (the same subquery, given an Event query instead of
+     * ids): AdvancedSearch resolves it with a nested $api->search() on the same
+     * items adapter, core resets the adapter's placeholder counter on every
+     * search, and the outer query then reuses a placeholder name already bound,
+     * so the lkq id array overwrites e.g. the title term's LIKE parameter
+     * ("Cardinality violation: 1241"). It only works when no other clause binds
+     * a parameter first.
      */
     protected function agentsLinkedFromEvents(int $tpl, array $eventClauses): array
     {
@@ -525,12 +531,16 @@ class FacetedSearch extends AbstractHelper
             $eventQuery['site_id'] = $this->siteId;
         }
         $eventQuery['property'] = $eventClauses;
+        $eventIds = $this->scalarIds($eventQuery);
+        if (!$eventIds) {
+            return [];
+        }
 
         $query = $this->typeQuery($tpl);
         $query['property'][] = [
             'property' => $tpl === self::TPL_PERSON ? self::ROLE_PROPS : [self::PROP_RELATION],
-            'type' => 'lkq',
-            'text' => http_build_query($eventQuery),
+            'type' => 'lres',
+            'text' => $eventIds,
         ];
         return $this->scalarIds($query);
     }

@@ -108,7 +108,7 @@ intermediate node between an Organization and a Document.
 | Doc/Photo | Event / Org / Person | forward via 13, then Event's values | `HomeGraph::walkToType()` |
 | Org item set | Docs + Photos | per Org: reverse via `DIRECT_DOC_PROPS` (direct), **and** reverse via 13 + role props → Events → reverse 13 → Docs/Photos | `HomeGraph::orgDescendantPool()` |
 | Doc | Event's domain / type | forward via 13, then Event's `cidoc:P19i_was_made_for` / `dcterms:type` | `FacetedSearch` |
-| Person / Org | Events by date (decade facet) | reverse via role props (Person) / 13 (Org), one AdvancedSearch `lkq` query | `FacetedSearch::agentsLinkedFromEvents()` |
+| Person / Org | Events by date (decade facet) | reverse via role props (Person) / 13 (Org), one AdvancedSearch `lres` query | `FacetedSearch::agentsLinkedFromEvents()` |
 | Doc/Photo | parent Event | forward via 13, first value with template 16 | `ItemRelations::parentResource()` |
 | Event | parent Org | forward via 13, first value with template 18 | `ItemRelations::parentResource()` |
 | Event | its People, by role | forward via role props | `ItemRelations::creatorGroups()` |
