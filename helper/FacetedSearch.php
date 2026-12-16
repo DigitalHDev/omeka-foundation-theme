@@ -24,8 +24,9 @@ use Laminas\View\Helper\AbstractHelper;
  *
  * The columns combine as: across columns = AND, within a column = OR. OR
  * groups are resolved as separate id-only (scalar) queries and combined with PHP
- * set operations, so only the visible page is ever hydrated (plus, for the
- * People/Org decade counts, the dated Events - see resourcesConnectedToEvents()).
+ * set operations, so only the visible page is ever hydrated. People/Orgs reach
+ * their decade through Events with AdvancedSearch's "lkq" query type (see
+ * agentsLinkedFromEvents()), so no Event is hydrated either.
  *
  * Facet counts: each decade / domain entry carries the number of results the
  * search would return with that entry as the column's only selection and every
@@ -110,12 +111,6 @@ class FacetedSearch extends AbstractHelper
 
     /** @var array Memoized scalarIds() results, keyed by serialized query. */
     protected $scalarCache = [];
-
-    /**
-     * @var array Memoized Event -> linked resource ids, per Event id:
-     *   [eventId => ['person' => int[], 'org' => int[]]]
-     */
-    protected $eventLinks = [];
 
     /** @var array|null Memoized facet entry lists. */
     protected $decadeFacetList = null;
@@ -280,12 +275,10 @@ class FacetedSearch extends AbstractHelper
 
         // E: events matching the selected domain(s).
         $eventSet = $eventConstraintActive ? $this->eventsMatchingDomain() : null;
-        // Events whose own date falls in the selected decade(s) (for People/Org derivation).
-        $eventsInDecade = $this->decades ? $this->eventsInDecades($this->decades) : null;
 
         $all = [];
         foreach ($this->types as $tpl) {
-            foreach ($this->idsForType($tpl, $eventSet, $eventsInDecade, $eventConstraintActive) as $id) {
+            foreach ($this->idsForType($tpl, $eventSet, $eventConstraintActive) as $id) {
                 $all[$id] = true;
             }
         }
@@ -312,7 +305,7 @@ class FacetedSearch extends AbstractHelper
         }
     }
 
-    protected function idsForType(int $tpl, ?array $eventSet, ?array $eventsInDecade, bool $eventConstraintActive): array
+    protected function idsForType(int $tpl, ?array $eventSet, bool $eventConstraintActive): array
     {
         switch ($tpl) {
             case self::TPL_EVENT:
@@ -339,15 +332,19 @@ class FacetedSearch extends AbstractHelper
                     return $base;
                 }
                 $matched = [];
-                if ($eventsInDecade !== null) {
-                    $matched = $this->resourcesConnectedToEvents($tpl, $eventsInDecade);
+                foreach ($this->decades as $start) {
+                    foreach ($this->agentsLinkedFromEvents($tpl, $this->decadeClauses($start)) as $id) {
+                        $matched[$id] = true;
+                    }
                 }
                 if ($this->undated) {
                     // Credited by no dated Event (or by no Event at all).
-                    $dated = $this->resourcesConnectedToEvents($tpl, $this->eventsWhere(self::PROP_DATE, 'ex'));
-                    $matched = array_merge($matched, array_diff($base, $dated));
+                    $dated = $this->agentsLinkedFromEvents($tpl, [['property' => self::PROP_DATE, 'type' => 'ex']]);
+                    foreach (array_diff($base, $dated) as $id) {
+                        $matched[$id] = true;
+                    }
                 }
-                return array_values(array_intersect($base, $matched));
+                return array_values(array_intersect($base, array_keys($matched)));
         }
         return [];
     }
@@ -365,8 +362,7 @@ class FacetedSearch extends AbstractHelper
         $queries = [];
         foreach ($this->decades as $start) {
             $query = $this->typeQuery($tpl);
-            $query['property'][] = ['property' => self::PROP_DATE, 'type' => 'yrgte', 'text' => $start];
-            $query['property'][] = ['property' => self::PROP_DATE, 'type' => 'yrlte', 'text' => $start + 9];
+            $query['property'] = array_merge($query['property'] ?? [], $this->decadeClauses($start));
             $queries[] = $query;
         }
         if ($this->undated) {
@@ -468,22 +464,13 @@ class FacetedSearch extends AbstractHelper
         return $this->eventCache[$key] = array_keys($ids);
     }
 
-    /** Union of Event ids whose own dcterms:date falls in any selected decade. */
-    protected function eventsInDecades(array $decades): array
+    /** The two dcterms:date clauses selecting the decade [$start, $start + 9]. */
+    protected function decadeClauses(int $start): array
     {
-        $ids = [];
-        foreach ($decades as $start) {
-            $query = ['resource_template_id' => self::TPL_EVENT];
-            if ($this->siteId) {
-                $query['site_id'] = $this->siteId;
-            }
-            $query['property'][] = ['property' => self::PROP_DATE, 'type' => 'yrgte', 'text' => $start];
-            $query['property'][] = ['property' => self::PROP_DATE, 'type' => 'yrlte', 'text' => $start + 9];
-            foreach ($this->scalarIds($query) as $id) {
-                $ids[$id] = true;
-            }
-        }
-        return array_keys($ids);
+        return [
+            ['property' => self::PROP_DATE, 'type' => 'yrgte', 'text' => $start],
+            ['property' => self::PROP_DATE, 'type' => 'yrlte', 'text' => $start + 9],
+        ];
     }
 
     /**
@@ -514,80 +501,38 @@ class FacetedSearch extends AbstractHelper
     }
 
     /**
-     * People (17) or Organizations (18) that the given events reference. Events
-     * point at People through creator-role props and at Orgs through
-     * dcterms:relation, so the events are read and their value-resources of the
-     * requested template collected.
+     * People (17) or Organizations (18) matching the title term that are
+     * referenced by an Event (16) matching $eventClauses: People through a
+     * creator-role property (ROLE_PROPS), Orgs through dcterms:relation only
+     * (see Relationships.md, known inconsistencies, item 4).
      *
-     * Each Event is read at most once per request (see loadEventLinks()): the
-     * People/Org decade counts ask for every dated Event across their calls.
+     * One id-only query using AdvancedSearch's "lkq" type ("is linked with
+     * resources matching query"). It compiles to a single values join with
+     * `resource IN (SELECT value_resource_id FROM value WHERE resource_id IN
+     * (<matching Event ids>) AND property_id IN (<props>))`, the Event ids bound
+     * as one array parameter, so no Event is hydrated and the number of Events
+     * adds no joins (cf. the 61-join limit in documentsRelatedToEvents()).
+     * It replaces reading every dated Event's values, which cost ~2,300 lazy-load
+     * queries and 7-12s per request (optimization.md, 2026-12-16).
+     *
+     * "lkq" takes its subquery as a URL-encoded string: an array would be
+     * flattened by the module's value cleaning.
      */
-    protected function resourcesConnectedToEvents(int $tpl, array $eventIds): array
+    protected function agentsLinkedFromEvents(int $tpl, array $eventClauses): array
     {
-        if (!$eventIds) {
-            return [];
-        }
-        $this->loadEventLinks($eventIds);
-        $key = $tpl === self::TPL_PERSON ? 'person' : 'org';
-        $ids = [];
-        foreach ($eventIds as $eventId) {
-            foreach ($this->eventLinks[$eventId][$key] ?? [] as $id) {
-                $ids[$id] = true;
-            }
-        }
-        return array_keys($ids);
-    }
-
-    /**
-     * Read the Events not yet in $this->eventLinks (one search) and record, per
-     * Event, the People it references through a role property and the Orgs it
-     * references through dcterms:relation.
-     */
-    protected function loadEventLinks(array $eventIds): void
-    {
-        $missing = array_values(array_diff($eventIds, array_keys($this->eventLinks)));
-        if (!$missing) {
-            return;
-        }
-        $query = ['id' => $missing];
+        $eventQuery = ['resource_template_id' => self::TPL_EVENT];
         if ($this->siteId) {
-            $query['site_id'] = $this->siteId;
+            $eventQuery['site_id'] = $this->siteId;
         }
-        $events = $this->api->search('items', $query)->getContent();
+        $eventQuery['property'] = $eventClauses;
 
-        $rolePropIds = array_flip(self::ROLE_PROPS);
-        foreach ($missing as $eventId) {
-            // Ids the search did not return (outside the site) link to nothing.
-            $this->eventLinks[$eventId] = ['person' => [], 'org' => []];
-        }
-        foreach ($events as $event) {
-            $links = ['person' => [], 'org' => []];
-            foreach ($event->values() as $term => $propertyData) {
-                $propertyId = $propertyData['property']->id();
-                $isRole = isset($rolePropIds[$propertyId]);
-                $isRelation = $term === self::PROP_RELATION;
-                if (!$isRole && !$isRelation) {
-                    continue;
-                }
-                foreach ($propertyData['values'] as $value) {
-                    $linked = $value->valueResource();
-                    $template = $linked ? $linked->resourceTemplate() : null;
-                    if (!$template) {
-                        continue;
-                    }
-                    if ($isRole && $template->id() == self::TPL_PERSON) {
-                        $links['person'][$linked->id()] = $linked->id();
-                    }
-                    if ($isRelation && $template->id() == self::TPL_ORGANIZATION) {
-                        $links['org'][$linked->id()] = $linked->id();
-                    }
-                }
-            }
-            $this->eventLinks[$event->id()] = [
-                'person' => array_values($links['person']),
-                'org' => array_values($links['org']),
-            ];
-        }
+        $query = $this->typeQuery($tpl);
+        $query['property'][] = [
+            'property' => $tpl === self::TPL_PERSON ? self::ROLE_PROPS : [self::PROP_RELATION],
+            'type' => 'lkq',
+            'text' => http_build_query($eventQuery),
+        ];
+        return $this->scalarIds($query);
     }
 
     /**
@@ -648,12 +593,6 @@ class FacetedSearch extends AbstractHelper
         }
         $starts = array_keys($decades);
         rsort($starts);
-
-        // People/Orgs get their decade from Events: read every dated Event in
-        // one search up front instead of one search per decade.
-        if (array_intersect([self::TPL_PERSON, self::TPL_ORGANIZATION], $this->types)) {
-            $this->loadEventLinks($this->eventsWhere(self::PROP_DATE, 'ex'));
-        }
 
         $entries = [];
         foreach ($starts as $start) {

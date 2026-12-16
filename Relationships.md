@@ -108,6 +108,7 @@ intermediate node between an Organization and a Document.
 | Doc/Photo | Event / Org / Person | forward via 13, then Event's values | `HomeGraph::walkToType()` |
 | Org item set | Docs + Photos | per Org: reverse via `DIRECT_DOC_PROPS` (direct), **and** reverse via 13 + role props → Events → reverse 13 → Docs/Photos | `HomeGraph::orgDescendantPool()` |
 | Doc | Event's domain / type | forward via 13, then Event's `cidoc:P19i_was_made_for` / `dcterms:type` | `FacetedSearch` |
+| Person / Org | Events by date (decade facet) | reverse via role props (Person) / 13 (Org), one AdvancedSearch `lkq` query | `FacetedSearch::agentsLinkedFromEvents()` |
 | Doc/Photo | parent Event | forward via 13, first value with template 16 | `ItemRelations::parentResource()` |
 | Event | parent Org | forward via 13, first value with template 18 | `ItemRelations::parentResource()` |
 | Event | its People, by role | forward via role props | `ItemRelations::creatorGroups()` |
@@ -169,7 +170,7 @@ per the SecondDegreeResources usage policy.
    file is unreachable for templates 15/16/17/18/20 (all route to bespoke partials), and
    editing it would change `SecondDegreeResources` behaviour, which CLAUDE.md requires be
    discussed first.
-4. **`FacetedSearch::resourcesConnectedToEvents()`'s Organization branch is still
+4. **`FacetedSearch::agentsLinkedFromEvents()`'s Organization branch is still
    `dcterms:relation`-only.** It does not follow role edges, so an Organization credited on
    an Event but not affiliated with it is not matched by that branch, even though its item
    page now lists that Event. Deliberately out of scope of the 2026-08 change.

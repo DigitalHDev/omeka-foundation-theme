@@ -15,7 +15,9 @@ This is a customized version of the Omeka S Foundation theme ("Foundation-Dev", 
   The full Omeka S 4.2 source. Use this to look up core view helpers, controllers, API behavior, default templates, and resource page block logic. Do not modify files here.
 - **AdvancedSearch module** (read-only reference): `C:\Users\gilsh\source\repos\Omeka-S-module-AdvancedSearch`
   Installed on the live site. Adds extended property-query types used by the theme's search,
-  e.g. `in` (contains) and `yrgte`/`yrlte` (year range), available on normal item API queries.
+  e.g. `in` (contains), `yrgte`/`yrlte` (year range) and `lkq` (is linked with resources
+  matching a query — the People/Org decade path of the search), available on normal item API
+  queries.
 - **Reference module** (read-only reference): `C:\Users\gilsh\source\repos\Omeka-S-module-Reference`
   Installed on the live site. Used for distinct-value aggregation (facet/checkbox lists) via the
   `references()` view helper: `$view->references()->list($fields, $query, $options)`.
@@ -432,9 +434,10 @@ and Documents only, since the domain filter does not apply to People/Orgs; when 
 is selected (the column is disabled) both are counted. Counts are computed on the server for
 the submitted search, so ticking types in the open drawer does not update them until
 **סינון** is pressed. Each count re-runs the result resolution with the state swapped
-(`resolveWith()`), with `scalarIds()` memoized per query. The People/Org decade counts read
-every dated Event once per request (`loadEventLinks()`, ~500 Events), which is the main cost:
-measure with `fsdebug=4`.
+(`resolveWith()`), with `scalarIds()` memoized per query. The People/Org decade path is one
+id-only query per decade (`agentsLinkedFromEvents()`, AdvancedSearch `lkq`); no Event is
+hydrated. Until 2026-12-16 it read every dated Event's values, which took the default search
+to 7–15s (see `optimization.md`). Measure the counts with `fsdebug=4`.
 
 **Pieces:**
 - `helper/FacetedSearch.php` — all query logic. Parses the request, does a *resolve-then-union*

@@ -535,6 +535,37 @@ change: both dump and `exit` *before* the template renders any cards, so neither
 rendering at all. No probe stage does. Rendering cost has to be measured as full-page wall
 time with no debug param.
 
+### Facet counts: Event hydration (2026-12-16)
+
+Adding counts to the decade and domain facets (commits 1a131da..2284173) took the default
+search, e.g. `?q=ביאנלה` (no `types[]`, so all four types), from 0.19s to 8–15s. Measured
+over loopback with `fsdebug=2/4/5`, environment healthy (OPcache 100%, APCu on, DB round trip
+median 0.04ms):
+
+| Stage | Time | Queries | SQL |
+|---|---|---|---|
+| bootstrap + stages 1–3 | 0.57s | 12 | 0.20s |
+| **4 `decadeFacets`** | **7.0s** (11.9s on a contended run) | **2,412** | 5.5s |
+| 5 `domainFacets` | 0.35s | 39 | 0.31s |
+
+Almost all of stage 4 was `loadEventLinks()`, which hydrated all 504 dated Events so that
+the People/Org decade counts could read which Agents each Event credits: **504** lazy loads
+of an Event's value collection (2.7–4.8s) and **1,813** lazy loads of each linked resource,
+only to read its template (1.3–3.1s), plus ~1.5s of PHP and a 6MB → 42MB memory jump. The 32
+own-date decade queries (`yrgte`/`yrlte`, ~55ms each) added ~1.7s. The Document-by-Event
+batches in the domain counts, the first suspect, were cheap: stage 5 was 0.35s.
+
+**Fix:** `FacetedSearch::agentsLinkedFromEvents()` asks the question in one id-only query
+per decade with AdvancedSearch's `lkq` type ("is linked with resources matching query"),
+which compiles to a single values join with `resource IN (SELECT value_resource_id …
+WHERE resource_id IN (<Event ids>) AND property_id IN (<props>))`. Same edges as before
+(People via `ROLE_PROPS`, Orgs via 13 only), no Event hydrated, and the Event count adds no
+joins. Validated before writing it: People credited by any dated Event through the public API
+over loopback took **0.20s** including bootstrap and returned 1,590; the live page's
+`types[]=17` "undated" count was 357 = 1,947 site People − 1,590, so the two paths agree.
+
+**After:** _to be measured after deploy._
+
 ### Open, unrelated: `eventsByRole()` N+1
 
 Seen in passing while measuring the above, on Person 1634: `eventsByRole()` costs **326
