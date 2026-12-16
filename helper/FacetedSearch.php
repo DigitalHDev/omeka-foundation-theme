@@ -68,6 +68,9 @@ class FacetedSearch extends AbstractHelper
     /** Param value of the "no date" / "no domain" entries in decades[] and domains[]. */
     const NONE = 'none';
 
+    /** Event ids per Document-by-relation query (see documentsRelatedToEvents()). */
+    const RELATION_BATCH = 50;
+
     /** Labels of the NONE entries in the decade and domain columns. */
     const LABEL_UNDATED = 'ללא תאריך';
     const LABEL_NO_DOMAIN = 'ללא תחום';
@@ -483,21 +486,31 @@ class FacetedSearch extends AbstractHelper
         return array_keys($ids);
     }
 
-    /** Documents (15) that reference any event in $eventIds via dcterms:relation. */
+    /**
+     * Documents (15) that reference any event in $eventIds via dcterms:relation.
+     *
+     * One property clause per Event costs one table join per Event, and MariaDB
+     * refuses more than 61 ("Too many tables"), which a domain with many Events
+     * reaches. So the ids go in batches of RELATION_BATCH, each as one clause
+     * with an id list (AdvancedSearch's array form of "res": a single join).
+     */
     protected function documentsRelatedToEvents(array $eventIds): array
     {
         if (!$eventIds) {
             return [];
         }
-        $query = ['resource_template_id' => self::TPL_DOCUMENT];
-        if ($this->siteId) {
-            $query['site_id'] = $this->siteId;
+        $ids = [];
+        foreach (array_chunk(array_values($eventIds), self::RELATION_BATCH) as $batch) {
+            $query = ['resource_template_id' => self::TPL_DOCUMENT];
+            if ($this->siteId) {
+                $query['site_id'] = $this->siteId;
+            }
+            $query['property'][] = ['property' => self::PROP_RELATION, 'type' => 'res', 'text' => $batch];
+            foreach ($this->scalarIds($query) as $id) {
+                $ids[$id] = true;
+            }
         }
-        // All clauses OR'd: relation = e1 OR relation = e2 OR ...
-        foreach ($eventIds as $eid) {
-            $query['property'][] = ['property' => self::PROP_RELATION, 'type' => 'res', 'text' => $eid, 'joiner' => 'or'];
-        }
-        return $this->scalarIds($query);
+        return array_keys($ids);
     }
 
     /**
