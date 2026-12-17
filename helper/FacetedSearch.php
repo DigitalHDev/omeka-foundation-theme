@@ -76,16 +76,6 @@ class FacetedSearch extends AbstractHelper
     const LABEL_UNDATED = 'ללא תאריך';
     const LABEL_NO_DOMAIN = 'ללא תחום';
 
-    /**
-     * The selectable item types, in right-to-left display order (per design):
-     * People, Events, Documents, Organizations.
-     */
-    const TYPES = [
-        self::TPL_PERSON => 'אנשים',
-        self::TPL_EVENT => 'אירועים',
-        self::TPL_DOCUMENT => 'מדיה',
-        self::TPL_ORGANIZATION => 'ארגונים',
-    ];
 
     /** @var \Omeka\Api\Manager */
     protected $api;
@@ -138,7 +128,7 @@ class FacetedSearch extends AbstractHelper
 
         // Item types: prefer "types[]"; fall back to "resource_template_id".
         $rawTypes = $query['types'] ?? $query['resource_template_id'] ?? [];
-        $this->types = $this->intList($rawTypes, array_keys(self::TYPES));
+        $this->types = $this->intList($rawTypes, array_keys($this->contentTypes()));
 
         $rawDecades = $this->stringList($query['decades'] ?? []);
         $this->undated = in_array(self::NONE, $rawDecades, true);
@@ -564,14 +554,20 @@ class FacetedSearch extends AbstractHelper
 
     // ---- facet value lists (via the Reference module) ----------------------
 
-    /** Item-type checkboxes: [['id' => int, 'label' => string], ...] in design order. */
+    /** Item-type checkboxes: [['id' => int, 'label' => string], ...] in content-type order. */
     public function typeFacets(): array
     {
         $facets = [];
-        foreach (self::TYPES as $id => $label) {
-            $facets[] = ['id' => $id, 'label' => $label];
+        foreach ($this->contentTypes() as $id => $type) {
+            $facets[] = ['id' => $id, 'label' => $type['label']];
         }
         return $facets;
+    }
+
+    /** ResourceTypeLabel's browsable content types: template id => entry, in display order. */
+    protected function contentTypes(): array
+    {
+        return $this->getView()->plugin('ResourceTypeLabel')->contentTypes();
     }
 
     /**

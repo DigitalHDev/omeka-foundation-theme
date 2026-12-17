@@ -5,57 +5,57 @@ use Laminas\View\Helper\AbstractHelper;
 use Omeka\Api\Representation\AbstractResourceEntityRepresentation;
 
 /**
- * The section label a resource is shown under, chosen by resource template.
+ * The site's content types, keyed by resource template id, and the label a
+ * resource is shown under.
  *
- * This is the string printed as the .hero-label on an item show page, and the
- * same string is reused by the .item-parent-bar back-link so the link names the
- * section it leads to ("חזרה אל: אירועים, שבילי יער"). This helper owns the
- * template -> label mapping and nothing else; it is the single source of truth,
- * so neither the hero nor a back-link may hard-code a label of its own.
+ * TYPES is the single source of truth for every type label and for the
+ * site-wide display order (CLAUDE.md, "Content type order"). It feeds:
+ *   - the item-page .hero-label and the .item-parent-bar back-link
+ *     ("חזרה אל: אירועים, שבילי יער"), via __invoke();
+ *   - the header search panel, the home page and the search drawer's type
+ *     checkboxes, via contentTypes().
+ * No call site may hard-code a type label or write the types out itself.
  *
- * Not to be confused with FacetedSearch::TYPES, which is the search facet's own
- * checkbox list: it covers only the four selectable types and folds
- * Photographs (20) into Documents (15). Deliberately kept separate.
- *
- * Returns null for a template with no label, so a caller can fall back to
- * printing the bare title.
+ * Photographs (20) have a label but are not browsable: contentTypes() leaves
+ * them out.
  */
 class ResourceTypeLabel extends AbstractHelper
 {
-    /** Resource template id => section label. */
-    const LABELS = [
-        15 => 'מדיה',     // Document
-        16 => 'אירועים',  // Event
-        17 => 'אנשים',    // Person
-        18 => 'ארגונים',  // Organization
-        20 => 'צילומים',  // Photograph
-    ];
-
     /**
-     * The four browsable content types, in the site-wide display order
-     * (CLAUDE.md, "Content type order"): Organizations, Events, People, Media.
-     * Any list of content types, or any grouping of items by content type, uses
-     * this order. `label` is the chrome's spelling (א.נשים), which differs from
-     * the section label above; `desc` is the one-line description printed under
-     * a type link in the search panel.
+     * Template id => ['label', 'desc', 'browsable']. Key order is the display
+     * order: Organizations, Events, People, Media. `desc` is the one-line
+     * description printed under a type link in the search panel.
      */
-    const CONTENT_TYPES = [
-        ['id' => 18, 'label' => 'ארגונים', 'desc' => 'גלריות, מוזיאונים, עמותות, מפעלים...'],
-        ['id' => 16, 'label' => 'אירועים', 'desc' => 'תערוכות, ימי עיון...'],
-        ['id' => 17, 'label' => 'א.נשים', 'desc' => 'אמנים.יות, מעצבים.ות, אוצרים.ות...'],
-        ['id' => 15, 'label' => 'מדיה', 'desc' => 'מסמכים, קטלוגים, דימויים...'],
+    const TYPES = [
+        18 => ['label' => 'ארגונים', 'desc' => 'גלריות, מוזיאונים, עמותות, מפעלים...', 'browsable' => true],
+        16 => ['label' => 'אירועים', 'desc' => 'תערוכות, ימי עיון...', 'browsable' => true],
+        17 => ['label' => 'א.נשים', 'desc' => 'אמנים.יות, מעצבים.ות, אוצרים.ות...', 'browsable' => true],
+        15 => ['label' => 'מדיה', 'desc' => 'מסמכים, קטלוגים, דימויים...', 'browsable' => true],
+        20 => ['label' => 'צילומים', 'desc' => '', 'browsable' => false],
     ];
 
     /**
-     * @return string|null The label, or null when the template has none.
+     * The browsable content types, template id => entry, in display order.
+     * Call as $this->plugin('ResourceTypeLabel')->contentTypes().
+     */
+    public function contentTypes(): array
+    {
+        return array_filter(self::TYPES, function ($type) {
+            return $type['browsable'];
+        });
+    }
+
+    /**
+     * @return string|null The label, or null when the template has none, so a
+     *     caller can fall back to printing the bare title.
      */
     public function __invoke(AbstractResourceEntityRepresentation $resource)
     {
         $template = $resource->resourceTemplate();
         $id = $template ? $template->id() : null;
-        if ($id === null || !isset(self::LABELS[$id])) {
+        if ($id === null || !isset(self::TYPES[$id])) {
             return null;
         }
-        return self::LABELS[$id];
+        return self::TYPES[$id]['label'];
     }
 }

@@ -174,15 +174,18 @@ Whenever content types are listed, or items are shown grouped by content type, t
 3. א.נשים (People, 17)
 4. מדיה (Media / Documents, 15)
 
-`ResourceTypeLabel::CONTENT_TYPES` holds this list (id, chrome label, panel description) and
-is the one copy: iterate it rather than writing the four types out at a call site. Its
-People label is spelled `א.נשים`, as in the design; `ResourceTypeLabel::LABELS` (the item-page
-section label) still says `אנשים`.
+`ResourceTypeLabel::TYPES` is the one copy of every type label, keyed by template id
+(`label`, `desc` — the search-panel description — and `browsable`), in this order. It also
+holds Photographs (20, `צילומים`), marked not browsable. People are `א.נשים` everywhere:
+the chrome, the search drawer, the item-page hero label and the parent-bar back-link.
 
-Read it as `$this->plugin('ResourceTypeLabel')::CONTENT_TYPES`, never by class name: Omeka
-only `require_once`s a theme helper's file when the helper is first fetched from the helper
-manager, so a bare `OmekaTheme\Helper\...` reference is a fatal "class not found" on any
-page where nothing has used that helper yet. The same applies to any theme helper constant.
+To list the content types, iterate `$this->plugin('ResourceTypeLabel')->contentTypes()`
+(template id => entry, browsable types only, in order) rather than writing the four types
+out at a call site. The search drawer does the same through `FacetedSearch::typeFacets()`.
+Never reference a theme helper by class name (`OmekaTheme\Helper\...`), constants included:
+Omeka only `require_once`s a theme helper's file when the helper is first fetched from the
+helper manager, so a bare class reference is a fatal "class not found" on any page where
+nothing has used that helper yet.
 
 ## Site chrome (header and footer)
 
@@ -214,7 +217,7 @@ content-type checkboxes on the right and the banner image on the left; it submit
 
 Below the hero, the home page has two sections:
 
-- **סוגי תוכן** — one tile per content type, iterating `CONTENT_TYPES`. Each label is
+- **סוגי תוכן** — one tile per content type, iterating `contentTypes()`. Each label is
   `.label-name` (type), `.label-count` (live count) and `.label-desc` (the type's `desc`).
 - **פריטים נבחרים** — a 4-column masonry of random Documents and Photographs connected to
   the Organizations in item set 4211 (`HomeGraph::orgDescendantPool()`): media that credit
@@ -309,8 +312,9 @@ would otherwise say the same things twice. Flipping that choice is deleting the
 
 ### Section labels and the parent bar
 
-`helper/ResourceTypeLabel.php` owns the resource-template -> section-label mapping:
-Documents (15) `מדיה`, Events (16) `אירועים`, People (17) `אנשים`,
+`helper/ResourceTypeLabel.php` owns the resource-template -> section-label mapping
+(`ResourceTypeLabel::TYPES`, the same list as **Content type order** above):
+Documents (15) `מדיה`, Events (16) `אירועים`, People (17) `א.נשים`,
 Organizations (18) `ארגונים`, Photographs (20) `צילומים`; anything else is `null`.
 All three item-show partials print it as the `.hero-label`. Do not hard-code one of these
 strings at a call site.
@@ -328,9 +332,8 @@ Empty parts are dropped, so a missing org or date leaves no stray comma. This is
 `ComposeResourceTitle` — that helper's Event form leads with the title and carries creators
 and solo/group, and it stays the single source of truth for *thumbnail* titles.
 
-This is **not** the same list as `FacetedSearch::TYPES`, which is the search drawer's
-checkbox list: it covers only the four selectable types and folds Photographs into
-Documents. The two are deliberately separate.
+The search drawer's type checkboxes come from the same list
+(`FacetedSearch::typeFacets()` -> `contentTypes()`), which leaves Photographs out.
 
 The parent bar is rendered **inside** `.hero-text`, above the `.hero-label`, so the hero
 `<section class="section-container item-hero-grid condensed">` is the first element in

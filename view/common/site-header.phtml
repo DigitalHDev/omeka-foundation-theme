@@ -6,14 +6,13 @@
  * in the search panel.
  *
  * Content types are listed in the site-wide order owned by
- * ResourceTypeLabel::CONTENT_TYPES (Organizations, Events, People, Media).
+ * ResourceTypeLabel::contentTypes() (Organizations, Events, People, Media).
  */
 $escape = $this->plugin('escapeHtml');
 $browseUrl = $this->url('site/resource', ['controller' => 'item', 'action' => 'browse'], true);
 
-// plugin() runs the theme-helper factory, which is what require_once's the
-// class file; naming the class directly fails if no template has called it yet.
-$types = $this->plugin('ResourceTypeLabel')::CONTENT_TYPES;
+// Template id => ['label', 'desc', ...], in display order.
+$types = $this->plugin('ResourceTypeLabel')->contentTypes();
 $typeUrl = function ($id) use ($browseUrl) {
     return $browseUrl . '?types[]=' . $id;
 };
@@ -68,8 +67,8 @@ $siteLogo = $this->themeSetting('logo')
             <div class="filter-section filter-inline">
                 <p class="filter-label">בחירה:</p>
                 <div class="filter-options">
-                    <?php foreach ($types as $type): ?>
-                    <label><input type="checkbox" name="types[]" value="<?php echo $type['id']; ?>" checked> <?php echo $escape($type['label']); ?></label>
+                    <?php foreach ($types as $typeId => $type): ?>
+                    <label><input type="checkbox" name="types[]" value="<?php echo $typeId; ?>" checked> <?php echo $escape($type['label']); ?></label>
                     <?php endforeach; ?>
                 </div>
             </div>
@@ -78,8 +77,8 @@ $siteLogo = $this->themeSetting('logo')
         <div class="filter-section">
             <p class="panel-search-heading">סוגי תוכן</p>
             <ul class="panel-categories">
-                <?php foreach ($types as $type): ?>
-                <li><a href="<?php echo $escape($typeUrl($type['id'])); ?>"><?php echo $escape($type['label']); ?> <span class="panel-count">(<?php echo $graph->typeCount($type['id']); ?> פריטים)</span></a><span class="panel-desc"><?php echo $escape($type['desc']); ?></span></li>
+                <?php foreach ($types as $typeId => $type): ?>
+                <li><a href="<?php echo $escape($typeUrl($typeId)); ?>"><?php echo $escape($type['label']); ?> <span class="panel-count">(<?php echo $graph->typeCount($typeId); ?> פריטים)</span></a><span class="panel-desc"><?php echo $escape($type['desc']); ?></span></li>
                 <?php endforeach; ?>
             </ul>
         </div>

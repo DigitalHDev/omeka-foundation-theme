@@ -5,15 +5,15 @@
  *   1. Hero split: search box with content-type checkboxes (FacetedSearch
  *      q / types[] params) beside a random banner image from the banner item
  *   2. Content types grid (one image-bearing item per type + live counts),
- *      in the standard content-type order (ResourceTypeLabel::CONTENT_TYPES)
+ *      in the standard content-type order (ResourceTypeLabel::contentTypes())
  *   3. Selected items masonry (Documents/Photographs connected to the
  *      Organizations in item set 4211, directly or through their Events; a
  *      type placeholder when imageless), each caption led by its type name
  */
 $escape = $this->plugin('escapeHtml');
 $this->htmlElement('body')->appendAttribute('class', 'home');
-// Via plugin(): the helper's class file is only loaded by its factory.
-$contentTypes = $this->plugin('ResourceTypeLabel')::CONTENT_TYPES;
+// Template id => ['label', 'desc', ...], in display order.
+$contentTypes = $this->plugin('ResourceTypeLabel')->contentTypes();
 
 // Perf probe: ?hgdebug=N&probe=TOKEN dumps stage timings (both template- and
 // request-relative), per-stage query counts and an environment report as plain
@@ -93,14 +93,15 @@ $probe->stage(2, 'hero');
 
 // --- Discover tiles -------------------------------------------------------
 $discoverTiles = [];
-foreach ($contentTypes as $type) {
-    $tile = $graph->discoverTile($type['id'], $pool, $usedSourceIds);
+foreach ($contentTypes as $typeId => $type) {
+    $tile = $graph->discoverTile($typeId, $pool, $usedSourceIds);
     if ($tile) {
         $usedSourceIds[] = $tile['sourceId'];
     }
     $discoverTiles[] = [
+        'id' => $typeId,
         'type' => $type,
-        'count' => $graph->typeCount($type['id']),
+        'count' => $graph->typeCount($typeId),
         'tile' => $tile,
     ];
 }
@@ -119,8 +120,8 @@ $selectedUrl = $this->url(null, [], ['query' => ['selected_items' => 1]], true);
             </div>
             <div class="hero-filters" role="group" aria-labelledby="hero-filters-label">
                 <span class="hero-filters-label" id="hero-filters-label">בחירה:</span>
-                <?php foreach ($contentTypes as $type): ?>
-                <label><input type="checkbox" name="types[]" value="<?php echo $type['id']; ?>" checked> <?php echo $escape($type['label']); ?></label>
+                <?php foreach ($contentTypes as $typeId => $type): ?>
+                <label><input type="checkbox" name="types[]" value="<?php echo $typeId; ?>" checked> <?php echo $escape($type['label']); ?></label>
                 <?php endforeach; ?>
             </div>
         </form>
@@ -141,7 +142,7 @@ $selectedUrl = $this->url(null, [], ['query' => ['selected_items' => 1]], true);
     <div class="discover-grid">
         <?php foreach ($discoverTiles as $entry): ?>
         <div class="discover-item">
-            <a href="<?php echo $escape($typeUrl($entry['type']['id'])); ?>" class="label label-link"><span class="label-name"><?php echo $escape($entry['type']['label']); ?></span> <span class="label-count">(<?php echo $entry['count']; ?>)</span><span class="label-desc"><?php echo $escape($entry['type']['desc']); ?></span></a>
+            <a href="<?php echo $escape($typeUrl($entry['id'])); ?>" class="label label-link"><span class="label-name"><?php echo $escape($entry['type']['label']); ?></span> <span class="label-count">(<?php echo $entry['count']; ?>)</span><span class="label-desc"><?php echo $escape($entry['type']['desc']); ?></span></a>
             <?php if ($entry['tile']): ?>
             <?php $resource = $entry['tile']['resource']; ?>
             <a href="<?php echo $escape($resource->url()); ?>" class="item-link">
