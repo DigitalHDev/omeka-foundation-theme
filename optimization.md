@@ -602,6 +602,37 @@ per-decade own-date and `lres` queries), and AdvancedSearch re-running its
 it does not memoize it. The page is ~5× its pre-facet-count 0.19s; that is the cost of the
 counts themselves.
 
+### Sectioned search results and title sort (2026-12-20)
+
+Commit `08b1024` split the results into one section per content type (8 cards each, load
+more, no paging) and sorted each section by its displayed title
+(`ComposeResourceTitle::sortKeys()`, `FacetedSearch::sortSection()`). Measured over
+loopback, default search with all four types (`types[]=18,16,17,15`), `fsdebug=3`. Box
+quiet: DB round trip min 0.06ms, median 0.07ms, max 0.11ms; OPcache hit rate 100%.
+
+| Stage | req | +q | +sql |
+|---|---|---|---|
+| bootstrap | 0.098s | - | - |
+| parseParams | 0.100s | 0 | 0.000s |
+| computeResultIds (3,448 ids) | 0.193s | 10 | 0.065s |
+| sectionResults (4 × 8 cards) | 0.200s | 8 | 0.004s |
+
+**The sort runs in stage 2, not stage 3**: `totalCount()` builds every section's id list
+through `sectionIds()`, which sorts as it memoizes. Its cost inside stage 2 is about 48ms
+of SQL: the four `return_scalar => title` queries (37.1ms together; the slowest, 19.9ms,
+is most likely Media, the largest section) and the one DQL read of the Documents'
+`dcterms:relation` values (10.5ms). Sorting 3,448 keys in PHP did not show. Stage 3
+hydrates only the 32 shown cards, in 7ms. The facet counts (stages 4–5, not measured
+here) resolve through the unsorted `resolveType()` and pay none of this.
+
+The DQL read is not the raw-SQL rewrite ruled out below: it filters nothing and only
+reads sort keys for ids the API already resolved and site-scoped, and Omeka's visibility
+filters still apply to it.
+
+Not comparable to the 0.193s full-page figure from Phase 3's close: that was
+`types[]=17` only (1,171 ids) and included the facets. A load-more fragment pays its own
+section's title query (plus the DQL read for Media) and 8 card hydrations.
+
 ### Open, unrelated: `eventsByRole()` N+1
 
 Seen in passing while measuring the above, on Person 1634: `eventsByRole()` costs **326

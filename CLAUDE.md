@@ -94,6 +94,8 @@ name and the PHP configuration.
 3 = discover tiles, 4 = selected-items fragment (add `&selected_items=1`). Search:
 1 = parseParams, 2 = computeResultIds, 3 = sectionResults (every section's first batch),
 4 = decadeFacets, 5 = domainFacets (5 runs everything). Stages 4 and 5 include the facet counts.
+The per-section title sort runs inside stage 2 (`totalCount()` builds the sorted section
+lists), so stage 3 is only the hydration of each section's first batch.
 
 `irdebug` is shared by all three item-show partials — a request renders exactly one of
 them, so there is no ambiguity, but the stage numbers mean different things per template:
