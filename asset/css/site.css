@@ -935,6 +935,33 @@ body:not(.item) #results-container.is-grid {
 .is-list .item-name { font-size: 16px; text-transform: none; margin: 0; }
 .is-list .item-type-mobile { display: none; }
 
+/* People section of the search results: list view is the name alone. */
+.is-list .archive-item.names-only .item-link { grid-template-columns: 1fr; }
+.is-list .archive-item.names-only .item-visual-link,
+.is-list .archive-item.names-only .item-visual,
+.is-list .archive-item.names-only .meta-col:not(.title-col) { display: none; }
+
+/* A card whose title is made of links (ComposeResourceTitle::linkedTitle(),
+   Event cards in the search results): .item-link is a <div> there and only
+   the image is a link. The title's links stay inline and underlined, and the
+   card's hover recolours only the image, not the title. The id outranks the
+   generic `main a:not(...)` text-link rule, which would make them blocks. */
+.has-linked-title .item-link { cursor: auto; }
+#results-container a.item-visual-link { display: block; opacity: 1; }
+.item-link:hover .item-name.item-name-linked { color: inherit; }
+#results-container .item-name-linked a {
+  display: inline;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  opacity: 1;
+}
+#results-container .item-name-linked a:hover { color: var(--oxide-red); }
+/* The linked title already carries the year and the creators, so list view
+   drops the date and artist columns. */
+.is-list .archive-item.has-linked-title .item-link { grid-template-columns: 90px 4fr 1fr; }
+.is-list .archive-item.has-linked-title .artist-col,
+.is-list .archive-item.has-linked-title .date-col { display: none; }
+
 /* ----------------------------------------
    GROUPED RESULTS HEADERS
 ---------------------------------------- */

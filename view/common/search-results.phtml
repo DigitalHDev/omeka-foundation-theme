@@ -96,6 +96,7 @@ $resultsTitle = $term !== ''
                 <?php echo $this->partial('common/archive-item-card', [
                     'resource' => $item,
                     'tagged' => true,
+                    'namesOnly' => $tpl === $search::TPL_PERSON,
                 ]); ?>
                 <?php endforeach; ?>
             </div>

@@ -35,7 +35,11 @@ if (!isset($itemSet) && array_intersect($searchKeys, array_keys($query))) {
         $offset = max(0, (int) $this->params()->fromQuery('offset'));
         $cards = '';
         foreach ($search->sectionResults($section, $offset) as $item) {
-            $cards .= $this->partial('common/archive-item-card', ['resource' => $item, 'tagged' => true]);
+            $cards .= $this->partial('common/archive-item-card', [
+                'resource' => $item,
+                'tagged' => true,
+                'namesOnly' => $section === $search::TPL_PERSON,
+            ]);
         }
         while (ob_get_level()) {
             ob_end_clean();

@@ -226,9 +226,81 @@ class ComposeResourceTitle extends AbstractHelper
     public function tagged(AbstractResourceEntityRepresentation $resource)
     {
         $escape = $this->getView()->plugin('escapeHtml');
+        return $this->typeTag($resource) . $escape($this->withoutType($resource));
+    }
+
+    /**
+     * The same type tag in front of the resource's plain display title, as
+     * escaped HTML: the list-view title of a search-results card, where the
+     * list's own date/medium columns carry what the composed title would add.
+     *
+     * @return string HTML
+     */
+    public function taggedName(AbstractResourceEntityRepresentation $resource)
+    {
+        $escape = $this->getView()->plugin('escapeHtml');
+        return $this->typeTag($resource) . $escape($resource->displayTitle());
+    }
+
+    /**
+     * A title whose parts are links, as escaped HTML, or null when the
+     * resource has no such form (anything but an Event). Shown on a
+     * search-results card instead of tagged() / taggedName(), in both views.
+     *
+     * Event (16): the type tag, then "<title>, <year>, <creators>": the title
+     * links to the Event, each creator to their own page. Creators are the
+     * Agents under ceramic:creator (501), the participant rule eventParts()
+     * uses, in stored order, separated by a space; the spaces inside a name
+     * are no-break spaces so a name never wraps. The year is the first four
+     * digits of dcterms:date (the raw value when it has none). Empty parts
+     * are dropped with their comma.
+     *
+     * @return string|null HTML
+     */
+    public function linkedTitle(AbstractResourceEntityRepresentation $resource)
+    {
+        if ($this->templateId($resource) !== self::TPL_EVENT) {
+            return null;
+        }
+        $escape = $this->getView()->plugin('escapeHtml');
+        $link = function (AbstractResourceEntityRepresentation $target, $text) use ($escape) {
+            return '<a href="' . $escape($target->url()) . '">' . $text . '</a>';
+        };
+        $date = $this->literal($resource, 'dcterms:date');
+        $year = preg_match('/\d{4}/', $date, $m) ? $m[0] : $date;
+        $names = [];
+        foreach ($this->resourceValues($resource, 'ceramic:creator') as $agent) {
+            $name = trim((string) $agent->displayTitle());
+            if ($name !== '') {
+                $names[] = $link($agent, str_replace(' ', '&nbsp;', $escape($name)));
+            }
+        }
+        $parts = [$link($resource, $escape($resource->displayTitle()))];
+        if ($year !== '') {
+            $parts[] = $escape($year);
+        }
+        if ($names) {
+            $parts[] = implode(' ', $names);
+        }
+        return $this->typeTag($resource) . implode(', ', $parts);
+    }
+
+    /**
+     * typeName() in an orange `<span class="type-tag">` followed by two spaces
+     * (a no-break space, then a space, so they do not collapse), or '' when the
+     * resource has no type name. The one copy of the tag, for tagged(),
+     * taggedName() and linkedTitle().
+     *
+     * @return string HTML
+     */
+    protected function typeTag(AbstractResourceEntityRepresentation $resource)
+    {
         $typeName = $this->typeName($resource);
-        $tag = $typeName === '' ? '' : '<span class="type-tag">' . $escape($typeName) . '</span>&nbsp; ';
-        return $tag . $escape($this->withoutType($resource));
+        if ($typeName === '') {
+            return '';
+        }
+        $escape = $this->getView()->plugin('escapeHtml');
+        return '<span class="type-tag">' . $escape($typeName) . '</span>&nbsp; ';
     }
 
     /**

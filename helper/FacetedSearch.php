@@ -384,13 +384,17 @@ class FacetedSearch extends AbstractHelper
     }
 
     /**
-     * Order a section's ids by the title its cards display, without the type
-     * tag: ComposeResourceTitle::sortKeys() supplies the text withoutType()
-     * starts with, so the composed-title rules stay in that helper.
+     * Order a section's ids for display.
      *
-     * Keys compare case-insensitively by code point, ignoring leading
-     * punctuation (quotes, brackets); untitled resources go last, ties by id.
-     * In the People section, Hebrew names come before all others.
+     * Events and Documents: by year, oldest first (sortYears()); undated last.
+     * People and Organizations: no year, so the title alone decides.
+     *
+     * Within that, by the title the cards display, without the type tag:
+     * ComposeResourceTitle::sortKeys() supplies the text withoutType() starts
+     * with, so the composed-title rules stay in that helper. Hebrew titles come
+     * before all others; keys compare case-insensitively by code point,
+     * ignoring leading punctuation (quotes, brackets); untitled resources go
+     * last, ties by id.
      *
      * @param int[] $ids
      * @return int[]
@@ -398,18 +402,109 @@ class FacetedSearch extends AbstractHelper
     protected function sortSection(int $tpl, array $ids): array
     {
         $keys = $this->getView()->plugin('ComposeResourceTitle')->sortKeys($ids, $tpl);
-        $hebrewFirst = $tpl === self::TPL_PERSON;
+        $years = ($tpl === self::TPL_EVENT || $tpl === self::TPL_DOCUMENT) ? $this->sortYears($tpl, $ids) : null;
         $rows = [];
         foreach ($ids as $id) {
             $key = preg_replace('/^[^\p{L}\p{N}]+/u', '', (string) ($keys[$id] ?? ''));
             $key = mb_strtolower($key, 'UTF-8');
-            $group = $key === '' ? 2 : (($hebrewFirst && !preg_match('/^\p{Hebrew}/u', $key)) ? 1 : 0);
-            $rows[] = [$group, $key, $id];
+            $group = $key === '' ? 2 : (preg_match('/^\p{Hebrew}/u', $key) ? 0 : 1);
+            $year = $years === null ? 0 : ($years[$id] ?? PHP_INT_MAX);
+            $rows[] = [$year, $group, $key, $id];
         }
         usort($rows, function ($a, $b) {
-            return [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]];
+            return $a <=> $b;
         });
-        return array_column($rows, 2);
+        return array_column($rows, 3);
+    }
+
+    /**
+     * The year each id sorts under: the earliest four-digit year in its own
+     * dcterms:date. A Document (or Photograph) with none takes the earliest
+     * year of the Events it relates to via dcterms:relation, the same fallback
+     * as the decade column (documentDecadeBase()). Ids with no year are left
+     * out.
+     *
+     * One DQL read of the ids' date values, plus one of the related Events'
+     * for undated Documents; Omeka's visibility filters apply.
+     *
+     * @param int[] $ids
+     * @return array id => year
+     */
+    protected function sortYears(int $tpl, array $ids): array
+    {
+        $years = $this->earliestYears($ids);
+        if ($tpl !== self::TPL_DOCUMENT) {
+            return $years;
+        }
+        $relations = $this->documentRelations();
+        $eventsOf = [];
+        foreach ($ids as $id) {
+            if (isset($years[$id])) {
+                continue;
+            }
+            foreach ($relations[$id] ?? [] as $target => $targetTpl) {
+                if ($targetTpl === self::TPL_EVENT) {
+                    $eventsOf[$id][] = $target;
+                }
+            }
+        }
+        if (!$eventsOf) {
+            return $years;
+        }
+        $eventYears = $this->earliestYears(array_values(array_unique(array_merge(...array_values($eventsOf)))));
+        foreach ($eventsOf as $id => $events) {
+            foreach ($events as $event) {
+                if (isset($eventYears[$event]) && (!isset($years[$id]) || $eventYears[$event] < $years[$id])) {
+                    $years[$id] = $eventYears[$event];
+                }
+            }
+        }
+        return $years;
+    }
+
+    /**
+     * Earliest four-digit year in each resource's dcterms:date values.
+     *
+     * @param int[] $ids
+     * @return array id => year, ids without one left out
+     */
+    protected function earliestYears(array $ids): array
+    {
+        $years = [];
+        if (!$ids) {
+            return $years;
+        }
+        $dql = 'SELECT IDENTITY(v.resource) AS rid, v.value AS value'
+            . ' FROM Omeka\Entity\Value v JOIN v.property p JOIN p.vocabulary voc'
+            . " WHERE voc.prefix = 'dcterms' AND p.localName = 'date' AND v.resource IN (:ids)";
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            $rows = $this->entityManager()->createQuery($dql)
+                ->setParameter('ids', $chunk)
+                ->getArrayResult();
+            foreach ($rows as $row) {
+                if (!preg_match('/\d{4}/', (string) $row['value'], $m)) {
+                    continue;
+                }
+                $rid = (int) $row['rid'];
+                $year = (int) $m[0];
+                if (!isset($years[$rid]) || $year < $years[$rid]) {
+                    $years[$rid] = $year;
+                }
+            }
+        }
+        return $years;
+    }
+
+    /**
+     * Doctrine's entity manager, reached through a representation's service
+     * locator as ComposeResourceTitle::sortKeys() reaches it.
+     *
+     * @return \Doctrine\ORM\EntityManager
+     */
+    protected function entityManager()
+    {
+        return $this->api->read('vocabularies', 1)->getContent()
+            ->getServiceLocator()->get('Omeka\EntityManager');
     }
 
     // ---- result id resolution (resolve-then-union) -------------------------
@@ -694,8 +789,7 @@ class FacetedSearch extends AbstractHelper
         $map = [];
         $ids = $this->scalarIds($this->typeQuery(self::TPL_DOCUMENT));
         if ($ids) {
-            $em = $this->api->read('vocabularies', 1)->getContent()
-                ->getServiceLocator()->get('Omeka\EntityManager');
+            $em = $this->entityManager();
             $dql = 'SELECT IDENTITY(v.resource) AS rid, vr.id AS target, IDENTITY(vr.resourceTemplate) AS tpl'
                 . ' FROM Omeka\Entity\Value v JOIN v.valueResource vr'
                 . ' WHERE v.property = :prop AND v.resource IN (:ids)';

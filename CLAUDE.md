@@ -306,15 +306,26 @@ dropping the first part there would lose the name. Never do the dropping at a ca
 `view/common/archive-item-card.phtml` is the one copy of the result-card markup, shared by
 `search-results.phtml`, `item-person-org.phtml` and `item-event.phtml` (each previously held
 an identical copy). Params: `resource` and `showType` (default true — Person/Org Event
-cards pass false) and `tagged` (default false — the search-results sections pass true: the
-grid title becomes `ComposeResourceTitle::tagged()`, the home masonry's caption, and the chip
-is dropped since the tag names the type); the placeholder image is no longer passed in, it
+cards pass false), `tagged` (default false — the search-results sections pass true: the
+grid title becomes `ComposeResourceTitle::tagged()`, the home masonry's caption, the list
+title becomes `taggedName()` — the same orange type tag before the plain title — and the
+chip is dropped since the tag names the type) and `namesOnly` (default false — the People
+section passes true: its list view is the plain name alone, no tag, thumbnail or other
+columns, via `.archive-item.names-only`); the placeholder image is no longer passed in, it
 comes from `cardData()` (see **Thumbnail placeholders**). It renders **both** titles —
 `.item-name-composed` and `.item-name-plain` — and `site.css` picks one per view mode: the
 composed title in grid view, where `.is-grid .meta-col:not(.title-col)` hides every other
 column, and the plain title in list view, which has its own artist/date/medium columns and
 would otherwise say the same things twice. Flipping that choice is deleting the
 `.is-list .item-name-*` rules; no JS is involved, the switcher is a class toggle.
+
+A tagged **Event** card shows `ComposeResourceTitle::linkedTitle()` in both views instead:
+the orange `dcterms:type` tag, two spaces, then `<title>, <year>, <creators>`, where the
+title links to the Event and each `ceramic:creator` (501) Agent to their own page, names
+separated by a space with no-break spaces inside each name; links are underlined. Links
+cannot nest, so such a card's `.item-link` is a `<div>` and only the image is a link
+(`.item-visual-link`). Since the title carries the year and the creators, list view hides
+that card's date and artist columns.
 
 ### Section labels and the parent bar
 
@@ -501,9 +512,12 @@ by `browse.phtml` with the bare cards (`sectionResults()`) and appended by `site
 resolved per type (`sectionIds()`, memoized); only the shown batch is hydrated. The old
 `page` param and pager are gone.
 
-**Section sort: by displayed title, type tag excluded.** `FacetedSearch::sortSection()` orders
-each section's full id list once (memoized with it), so offsets page through a stable order.
-The keys come from **`ComposeResourceTitle::sortKeys($ids, $templateId)`** — the text
+**Section sort.** `FacetedSearch::sortSection()` orders each section's full id list once
+(memoized with it), so offsets page through a stable order. **Events and Media sort by year,
+oldest first** (`sortYears()`: the earliest four-digit year of `dcterms:date`; a Document with
+none takes its related Events' earliest year, as the decade column does; undated last), then
+by title. **People and Organizations sort by title.** The title keys come from
+**`ComposeResourceTitle::sortKeys($ids, $templateId)`** — the text
 `withoutType()` starts with, computed without hydrating: the own title for People, Orgs and
 Events (an Event's composed title leads with it); for Documents/Photographs, the title of the
 first `dcterms:relation` target when it is an Event, else the Document's own title — the same
@@ -511,8 +525,8 @@ branches as `documentParts()`, which must be kept in step with it. That costs on
 `return_scalar => title` query per section plus, for Documents, one DQL read of their relation
 values (entity manager reached through a representation's service locator, as `PerfProbe`
 does; Omeka's visibility filters apply). Comparison is case-insensitive by code point
-(digits, then Latin, then Hebrew), ignoring leading punctuation; untitled last, ties by id.
-**In the People section only, Hebrew names come first**, then all others.
+ignoring leading punctuation; **Hebrew titles come first** in every section, then all others
+(digits, then Latin); untitled last, ties by id.
 
 **Param scheme** (on the item browse route): `q` (title *contains*, property `dcterms:title`
 type `in`), `types[]` (template ids 18/16/17/15 = Organizations/Events/People/Documents),
