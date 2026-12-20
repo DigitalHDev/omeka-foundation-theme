@@ -46,18 +46,14 @@ if ($this->params()->fromQuery('selected_items')) {
     header('Content-Type: text/html; charset=utf-8');
     $composer = $this->plugin('ComposeResourceTitle');
     foreach ($selected as $entry) {
-        $typeName = $composer->typeName($entry['item']);
-        // Two spaces after the tag: a no-break space keeps the second one from collapsing.
-        $typeTag = $typeName === '' ? '' : '<span class="type-tag">' . $escape($typeName) . '</span>&nbsp; ';
         printf(
             '<div class="grid-item"><a href="%s" class="item-link">'
                 . '<div class="masonry-image-wrapper%s"><img src="%s" alt=""></div>'
-                . '<p>%s%s</p></a></div>',
+                . '<p>%s</p></a></div>',
             $escape($entry['item']->url()),
             empty($entry['isPlaceholder']) ? '' : ' is-placeholder',
             $escape($entry['imageUrl']),
-            $typeTag,
-            $escape($composer->withoutType($entry['item']))
+            $composer->tagged($entry['item']) // already escaped HTML
         );
     }
     exit;

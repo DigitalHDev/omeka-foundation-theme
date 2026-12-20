@@ -92,8 +92,8 @@ name and the PHP configuration.
 
 `N` is the stage to stop after, numbered per call site. Home: 1 = image pool, 2 = hero,
 3 = discover tiles, 4 = selected-items fragment (add `&selected_items=1`). Search:
-1 = parseParams, 2 = computeResultIds, 3 = pageResults, 4 = decadeFacets, 5 = domainFacets
-(5 runs everything). Stages 4 and 5 include the facet counts.
+1 = parseParams, 2 = computeResultIds, 3 = sectionResults (every section's first batch),
+4 = decadeFacets, 5 = domainFacets (5 runs everything). Stages 4 and 5 include the facet counts.
 
 `irdebug` is shared by all three item-show partials — a request renders exactly one of
 them, so there is no ambiguity, but the stage numbers mean different things per template:
@@ -225,8 +225,10 @@ Below the hero, the home page has two sections:
   (Events found through 13 and the role properties, media through 13). Fetched by
   `site.js` as the `?selected_items=1` fragment. An item with no image of its own shows its `ResourcePlaceholder` image, capped
   at 200px (`.masonry-image-wrapper.is-placeholder`). Each caption is
-  `<span class="type-tag">type name</span>` (orange), two spaces (`&nbsp;` plus a space, so
-  they don't collapse), then `ComposeResourceTitle::withoutType()`. The type name comes from
+  `ComposeResourceTitle::tagged()` — the one copy of this construction, shared with the
+  search-results cards: `<span class="type-tag">type name</span>` (orange), two spaces
+  (`&nbsp;` plus a space, so they don't collapse), then `withoutType()`, returned as
+  escaped HTML. The type name comes from
   `ComposeResourceTitle::typeName()`: `dcterms:type` for Organizations, Events, Documents
   and Photographs; for a Person, `ItemRelations::personRoleLabel()` — the role they hold
   in Events (one role: that one; several: creator 501, else curator 502, else the first
@@ -302,8 +304,10 @@ dropping the first part there would lose the name. Never do the dropping at a ca
 `view/common/archive-item-card.phtml` is the one copy of the result-card markup, shared by
 `search-results.phtml`, `item-person-org.phtml` and `item-event.phtml` (each previously held
 an identical copy). Params: `resource` and `showType` (default true — Person/Org Event
-cards pass false); the placeholder image is no longer passed in, it comes from
-`cardData()` (see **Thumbnail placeholders**). It renders **both** titles —
+cards pass false) and `tagged` (default false — the search-results sections pass true: the
+grid title becomes `ComposeResourceTitle::tagged()`, the home masonry's caption, and the chip
+is dropped since the tag names the type); the placeholder image is no longer passed in, it
+comes from `cardData()` (see **Thumbnail placeholders**). It renders **both** titles —
 `.item-name-composed` and `.item-name-plain` — and `site.css` picks one per view mode: the
 composed title in grid view, where `.is-grid .meta-col:not(.title-col)` hides every other
 column, and the plain title in list view, which has its own artist/date/medium columns and
@@ -449,17 +453,44 @@ to 7–15s (see `optimization.md`). Measure the counts with `fsdebug=4`.
   type list and the counted decade and domain lists. It **reuses `ItemRelations`
   constants/traversal rules and must not fork them** (same policy as SecondDegreeResources
   below). Candidate decade and domain values come from the Reference module.
-- `view/common/search-results.phtml` — the results layout (3-column filter drawer + result grid
-  + pager). Rendered by a branch in `view/omeka/site/item/browse.phtml` when search params are
-  present (item-set / plain browse are unaffected). The result cards themselves come from the
-  shared `view/common/archive-item-card.phtml` (see **Thumbnail titles and the shared card**).
+- `view/common/search-results.phtml` — the results layout: 3-column filter drawer (with
+  **סינון** and **חיפוש חדש**) and the result sections. Rendered by a branch in
+  `view/omeka/site/item/browse.phtml` when search params are present (item-set / plain browse
+  are unaffected). The result cards come from the shared `view/common/archive-item-card.phtml`
+  with `tagged => true` (see **Thumbnail titles and the shared card**).
 - `view/common/site-header.phtml` — the search panel form and its content-type links feed the
   results page, as does the home hero's search form.
 - `asset/js/site.js` → `setupSearchFilters()` — filter-drawer toggle and gating of the domain
-  column.
+  column; `setupSectionLoadMore()` — the per-section load-more buttons; `setupOverlays()` —
+  any `.open-search-panel` element (the drawer's **חיפוש חדש**) opens the search panel like the
+  header magnifier, first copying its own form's state into the panel: the search term and
+  the content types currently ticked in the drawer (including changes not yet submitted).
+
+**Sections, no paging.** Results are grouped into one section per selected content type,
+in the content-type order (`FacetedSearch::sections()`, iterating `contentTypes()`), each
+headed by its `ResourceTypeLabel` label and result count; empty sections are omitted. A
+section renders its first `FacetedSearch::SECTION_BATCH` (8) cards in 4 columns
+(`.search-sections`, desktop only; the 1024px/600px rules take over below that). Its **טען עוד פריטים** button fetches the next 8 from a fragment of the
+same browse URL: the current search params plus `section=<template id>&offset=N`, answered
+by `browse.phtml` with the bare cards (`sectionResults()`) and appended by `site.js`. Ids are
+resolved per type (`sectionIds()`, memoized); only the shown batch is hydrated. The old
+`page` param and pager are gone.
+
+**Section sort: by displayed title, type tag excluded.** `FacetedSearch::sortSection()` orders
+each section's full id list once (memoized with it), so offsets page through a stable order.
+The keys come from **`ComposeResourceTitle::sortKeys($ids, $templateId)`** — the text
+`withoutType()` starts with, computed without hydrating: the own title for People, Orgs and
+Events (an Event's composed title leads with it); for Documents/Photographs, the title of the
+first `dcterms:relation` target when it is an Event, else the Document's own title — the same
+branches as `documentParts()`, which must be kept in step with it. That costs one API
+`return_scalar => title` query per section plus, for Documents, one DQL read of their relation
+values (entity manager reached through a representation's service locator, as `PerfProbe`
+does; Omeka's visibility filters apply). Comparison is case-insensitive by code point
+(digits, then Latin, then Hebrew), ignoring leading punctuation; untitled last, ties by id.
+**In the People section only, Hebrew names come first**, then all others.
 
 **Param scheme** (on the item browse route): `q` (title *contains*, property `dcterms:title`
-type `in`), `types[]` (template ids 17/16/15/18 = People/Events/Documents/Organizations),
+type `in`), `types[]` (template ids 18/16/17/15 = Organizations/Events/People/Documents),
 `decades[]` (start year, or `none`), `domains[]` (`cidoc:P19i_was_made_for`, custom vocab #9,
 or `none`). The domain column is active only when Events(16) or Documents(15) are selected; a
 Document is matched through the Event it relates to. Decade for People/Orgs is derived from
@@ -478,8 +509,9 @@ last checkbox in its column (ללא תאריך / ללא תחום) and OR'd with 
 The decade list itself comes from Events and Documents only; Photographs are left out because
 the search never returns them.
 
-**Open items:** merged-list sort is `dcterms:date` asc (undated resources sort first under
-MySQL); Photographs (template 20) are currently folded into Documents rather than shown as their
+Fragment-only params: `section` (template id) and `offset` (see **Sections, no paging**).
+
+**Open items:** Photographs (template 20) are currently folded into Documents rather than shown as their
 own checkbox.
 
 ## Looking up Omeka S internals

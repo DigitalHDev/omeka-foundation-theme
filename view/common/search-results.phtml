@@ -2,6 +2,12 @@
 /**
  * Faceted search results page (designs/search.html).
  *
+ * Results come in one section per content type, in the content-type order
+ * (FacetedSearch::sections()). There is no paging: a section renders its first
+ * FacetedSearch::SECTION_BATCH cards, and its "load more" button fetches the
+ * next batch from browse.phtml's ?section=<tpl>&offset=N fragment (site.js,
+ * setupSectionLoadMore()).
+ *
  * @var \OmekaTheme\Helper\FacetedSearch $search  Already invoked.
  */
 $escape = $this->plugin('escapeHtml');
@@ -15,11 +21,10 @@ $selectedDomains = $search->selectedDomains();
 $domainsEnabled = $search->domainColumnsEnabled();
 
 $total = $search->totalCount();
-$page = $search->page();
-$totalPages = $search->totalPages();
-$results = $search->pageResults();
+$sections = $search->sections();
+$batch = $search::SECTION_BATCH;
 
-// Build a query array carrying the current selection (used for pagination links).
+// The current selection, carried by each section's "load more" fragment URL.
 $baseParams = array_filter([
     'q' => $term !== '' ? $term : null,
     'types' => $selectedTypes,
@@ -28,8 +33,8 @@ $baseParams = array_filter([
 ], function ($v) {
     return $v !== null && $v !== [] && $v !== '';
 });
-$pageUrl = function ($p) use ($browseUrl, $baseParams) {
-    return $browseUrl . '?' . http_build_query(['page' => $p] + $baseParams);
+$sectionUrl = function ($tpl) use ($browseUrl, $baseParams) {
+    return $browseUrl . '?' . http_build_query($baseParams + ['section' => $tpl]);
 };
 
 $resultsTitle = $term !== ''
@@ -83,6 +88,7 @@ $resultsTitle = $term !== ''
         </div>
         <div class="filter-drawer-actions">
             <button type="submit" class="filter-apply-btn">סינון</button>
+            <button type="button" class="filter-apply-btn filter-new-search-btn open-search-panel" aria-controls="search-panel">חיפוש חדש</button>
         </div>
     </form>
 </div>
@@ -96,45 +102,31 @@ $resultsTitle = $term !== ''
         </div>
     </div>
 
-    <div id="results-container" class="is-grid">
-        <?php if (!$results): ?>
+    <div id="results-container" class="is-grid search-sections">
+        <?php if (!$sections): ?>
         <p class="no-results">לא נמצאו תוצאות.</p>
         <?php endif; ?>
-        <?php foreach ($results as $item): ?>
-        <?php echo $this->partial('common/archive-item-card', [
-            'resource' => $item,
-        ]); ?>
+        <?php $first = true; foreach ($sections as $tpl => $section): ?>
+        <?php if (!$first): ?><hr class="group-divider"><?php endif; $first = false; ?>
+        <div class="result-section search-section" id="section-<?php echo (int) $tpl; ?>">
+            <div class="result-group-header"><?php echo $escape($section['label']); ?> <span class="section-count">(<?php echo (int) $section['count']; ?>)</span></div>
+            <div class="group-content">
+                <?php foreach ($search->sectionResults($tpl) as $item): ?>
+                <?php echo $this->partial('common/archive-item-card', [
+                    'resource' => $item,
+                    'tagged' => true,
+                ]); ?>
+                <?php endforeach; ?>
+            </div>
+            <?php if ($section['count'] > $batch): ?>
+            <div class="load-more-container">
+                <button type="button" class="load-more-btn section-load-more"
+                    data-src="<?php echo $escape($sectionUrl($tpl)); ?>"
+                    data-offset="<?php echo $batch; ?>"
+                    data-total="<?php echo (int) $section['count']; ?>">טען עוד פריטים</button>
+            </div>
+            <?php endif; ?>
+        </div>
         <?php endforeach; ?>
     </div>
-
-    <?php if ($totalPages > 1): ?>
-    <nav class="pagination" aria-label="Pagination">
-        <?php if ($page > 1): ?>
-        <a href="<?php echo $escape($pageUrl($page - 1)); ?>" aria-label="Previous page"><i class="ph-light ph-caret-right"></i></a>
-        <?php endif; ?>
-        <?php
-        // Windowed page list: first, last, and a small range around the current page.
-        $window = 2;
-        $shown = [];
-        for ($p = 1; $p <= $totalPages; $p++) {
-            if ($p === 1 || $p === $totalPages || abs($p - $page) <= $window) {
-                $shown[] = $p;
-            }
-        }
-        $prev = 0;
-        foreach ($shown as $p):
-            if ($p - $prev > 1): ?>
-        <span class="pagination-gap">…</span>
-        <?php endif; $prev = $p; ?>
-            <?php if ($p === $page): ?>
-        <span class="pagination-current" aria-current="page"><?php echo $p; ?></span>
-            <?php else: ?>
-        <a href="<?php echo $escape($pageUrl($p)); ?>"><?php echo $p; ?></a>
-            <?php endif; ?>
-        <?php endforeach; ?>
-        <?php if ($page < $totalPages): ?>
-        <a href="<?php echo $escape($pageUrl($page + 1)); ?>" aria-label="Next page"><i class="ph-light ph-caret-left"></i></a>
-        <?php endif; ?>
-    </nav>
-    <?php endif; ?>
 </section>

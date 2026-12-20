@@ -28,6 +28,8 @@ class ComposeResourceTitle extends AbstractHelper
     const TPL_ORGANIZATION = 18;
     const TPL_PHOTOGRAPH = 20;
 
+    const PROP_RELATION = 13; // dcterms:relation
+
     const SOLO_SHOW = 'תערוכת יחיד';
     const GROUP_SHOW = 'תערוכה קבוצתית';
 
@@ -126,9 +128,69 @@ class ComposeResourceTitle extends AbstractHelper
     }
 
     /**
-     * Short type name shown ahead of a title (the home page's "Selected items"
-     * captions, where it is printed as a separate `.type-tag`; pair it with
-     * withoutType() so a Document's type is not printed twice).
+     * Sort keys for many resources of one template without hydrating them: for
+     * each id, the text withoutType() starts with.
+     *
+     * People, Organizations, Events: the resource's own title (an Event's
+     * composed title leads with it). Documents and Photographs follow
+     * documentParts(): the title of the first dcterms:relation (13) target when
+     * that target is an Event, otherwise the Document's own title. Keep the two
+     * in step.
+     *
+     * Two queries per call at most: the titles through the API (return_scalar),
+     * and for Documents/Photographs one DQL read of their relation values,
+     * which Omeka's visibility filters still apply to. Values come in id order,
+     * the order representations list them in, so the first row per Document is
+     * the one firstRelatedResource() picks.
+     *
+     * @param int[] $ids
+     * @return array id => key ('' when there is no title)
+     */
+    public function sortKeys(array $ids, $templateId)
+    {
+        if (!$ids) {
+            return [];
+        }
+        $titles = $this->getView()->api()
+            ->search('items', ['id' => $ids, 'return_scalar' => 'title'])
+            ->getContent();
+        $keys = [];
+        foreach ($ids as $id) {
+            $keys[$id] = isset($titles[$id]) ? trim((string) $titles[$id]) : '';
+        }
+        if ((int) $templateId !== self::TPL_DOCUMENT && (int) $templateId !== self::TPL_PHOTOGRAPH) {
+            return $keys;
+        }
+        $em = $this->getView()->api()->read('vocabularies', 1)->getContent()
+            ->getServiceLocator()->get('Omeka\EntityManager');
+        $dql = 'SELECT IDENTITY(v.resource) AS rid, IDENTITY(vr.resourceTemplate) AS tpl, vr.title AS title'
+            . ' FROM Omeka\Entity\Value v JOIN v.valueResource vr'
+            . ' WHERE v.property = :prop AND v.resource IN (:ids)'
+            . ' ORDER BY v.id ASC';
+        $seen = [];
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            $rows = $em->createQuery($dql)
+                ->setParameter('prop', self::PROP_RELATION)
+                ->setParameter('ids', $chunk)
+                ->getArrayResult();
+            foreach ($rows as $row) {
+                $rid = (int) $row['rid'];
+                if (isset($seen[$rid])) {
+                    continue;
+                }
+                $seen[$rid] = true;
+                if ((int) $row['tpl'] === self::TPL_EVENT) {
+                    $keys[$rid] = trim((string) $row['title']);
+                }
+            }
+        }
+        return $keys;
+    }
+
+    /**
+     * Short type name shown ahead of a title as a separate `.type-tag` - see
+     * tagged(), which pairs it with withoutType() so a Document's type is not
+     * printed twice.
      *
      * Organization (18), Event (16), Document (15), Photograph (20): the
      * resource's own dcterms:type. Person (17): the role it holds in Events,
@@ -149,6 +211,24 @@ class ComposeResourceTitle extends AbstractHelper
             default:
                 return '';
         }
+    }
+
+    /**
+     * The type-tagged caption, as escaped HTML: typeName() in an orange
+     * `<span class="type-tag">`, two spaces, then withoutType(). Used by the
+     * home page's "Selected items" masonry and by the search-results cards, so
+     * both label a thumbnail the same way. The second space is a no-break space
+     * so the pair does not collapse. A resource with no type name gets the
+     * title alone.
+     *
+     * @return string HTML
+     */
+    public function tagged(AbstractResourceEntityRepresentation $resource)
+    {
+        $escape = $this->getView()->plugin('escapeHtml');
+        $typeName = $this->typeName($resource);
+        $tag = $typeName === '' ? '' : '<span class="type-tag">' . $escape($typeName) . '</span>&nbsp; ';
+        return $tag . $escape($this->withoutType($resource));
     }
 
     /**

@@ -11,10 +11,17 @@
  * is CSS only (.item-name-composed / .item-name-plain in site.css).
  *
  * @var \Omeka\Api\Representation\AbstractResourceEntityRepresentation $resource
+ * With $tagged, the grid-view title is instead the type-tagged caption of the
+ * home page's "Selected items" (ComposeResourceTitle::tagged()), and the chip is
+ * dropped because the tag already names the type. The search-results sections
+ * use this.
+ *
  * @var bool $showType Render the type chip above the title. Default true.
+ * @var bool $tagged   Type-tagged grid title, no chip. Default false.
  */
 $escape = $this->plugin('escapeHtml');
-$showType = isset($showType) ? $showType : true;
+$tagged = isset($tagged) ? (bool) $tagged : false;
+$showType = $tagged ? false : (isset($showType) ? $showType : true);
 
 $card = $this->ItemRelations()->cardData($resource, $showType);
 $thumb = $card['thumb'];
@@ -28,7 +35,7 @@ $thumb = $card['thumb'];
             <div class="meta-col title-col">
                 <?php if ($card['showType']): ?><p class="item-type-grid"><?php echo $escape($card['type']); ?></p><?php endif; ?>
                 <h4 class="item-name">
-                    <span class="item-name-composed"><?php echo $escape($card['composed']); ?></span>
+                    <span class="item-name-composed"><?php echo $tagged ? $this->plugin('ComposeResourceTitle')->tagged($resource) : $escape($card['composed']); ?></span>
                     <span class="item-name-plain"><?php echo $escape($card['name']); ?></span>
                 </h4>
             </div>

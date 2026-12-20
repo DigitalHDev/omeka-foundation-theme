@@ -17,18 +17,42 @@ $query = $this->params()->fromQuery();
 // home hero search, the search panel, or a panel content-type link). Item-set
 // browse pages keep the original layout below.
 // ---------------------------------------------------------------------------
-$searchKeys = ['q', 'types', 'decades', 'domains', 'resource_template_id', 'property'];
+$searchKeys = ['q', 'types', 'decades', 'domains', 'section', 'resource_template_id', 'property'];
 if (!isset($itemSet) && array_intersect($searchKeys, array_keys($query))) {
     // Perf probe: ?fsdebug=N&probe=TOKEN (see helper/PerfProbe.php). Stages:
-    //   1 = parseParams, 2 = computeResultIds, 3 = pageResults,
-    //   4 = decadeFacets, 5 = domainFacets (5 = full run). Both facet stages
-    //   include their counts.
+    //   1 = parseParams, 2 = computeResultIds, 3 = sectionResults (each
+    //   section's first batch), 4 = decadeFacets, 5 = domainFacets (5 = full
+    //   run). Both facet stages include their counts.
     $probe = $this->PerfProbe()->begin('fsdebug');
     $search = $this->FacetedSearch();
+
+    // "Load more" fragment: ?section=<template id>&offset=N plus the current
+    // search params returns the section's next batch of cards only. site.js
+    // appends it to the section. Themes cannot register routes, hence the
+    // same-route fragment (as the home page's ?selected_items=1).
+    $section = (int) $this->params()->fromQuery('section');
+    if ($section && !$probe->active()) {
+        $offset = max(0, (int) $this->params()->fromQuery('offset'));
+        $cards = '';
+        foreach ($search->sectionResults($section, $offset) as $item) {
+            $cards .= $this->partial('common/archive-item-card', ['resource' => $item, 'tagged' => true]);
+        }
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+        header('Content-Type: text/html; charset=utf-8');
+        echo $cards;
+        exit;
+    }
+
     if ($probe->active()) {
         $probe->stage(1, 'parseParams');
         $probe->stage(2, 'computeResultIds', $search->totalCount());
-        $probe->stage(3, 'pageResults', count($search->pageResults()));
+        $firstBatches = 0;
+        foreach (array_keys($search->sections()) as $tpl) {
+            $firstBatches += count($search->sectionResults($tpl));
+        }
+        $probe->stage(3, 'sectionResults', $firstBatches);
         $probe->stage(4, 'decadeFacets', count($search->decadeFacets()));
         $probe->stage(5, 'domainFacets', count($search->domainFacets()));
     }

@@ -24,7 +24,7 @@ use Laminas\View\Helper\AbstractHelper;
  *
  * The columns combine as: across columns = AND, within a column = OR. OR
  * groups are resolved as separate id-only (scalar) queries and combined with PHP
- * set operations, so only the visible page is ever hydrated. People/Orgs reach
+ * set operations, so only the visible cards are ever hydrated. People/Orgs reach
  * their decade through Events with AdvancedSearch's "lres" query type (see
  * agentsLinkedFromEvents()), so no Event is hydrated either.
  *
@@ -43,6 +43,13 @@ use Laminas\View\Helper\AbstractHelper;
  *   - domains[]=none : Events with no domain value; Documents none of whose
  *                      related Events has a domain (including Documents related
  *                      to no Event). People/Orgs are not domain-filtered.
+ *
+ * Results are shown in one section per selected content type, in the
+ * content-type order (sections()), with no paging: each section renders its
+ * first SECTION_BATCH cards and fetches the next batch on demand
+ * (sectionResults() with an offset, served as a fragment by browse.phtml).
+ * Each section is sorted by its displayed title, type tag excluded (see
+ * sortSection()).
  */
 class FacetedSearch extends AbstractHelper
 {
@@ -76,6 +83,9 @@ class FacetedSearch extends AbstractHelper
     const LABEL_UNDATED = 'ללא תאריך';
     const LABEL_NO_DOMAIN = 'ללא תחום';
 
+    /** Cards per section on first render and per "load more" click. */
+    const SECTION_BATCH = 8;
+
 
     /** @var \Omeka\Api\Manager */
     protected $api;
@@ -90,11 +100,12 @@ class FacetedSearch extends AbstractHelper
     protected $undated = false;
     protected $domains = [];
     protected $noDomain = false;
-    protected $page = 1;
-    protected $perPage = 24;
 
     /** @var array|null Memoized full result id list. */
     protected $resultIds = null;
+
+    /** @var array Memoized result id lists per content type, keyed by template id. */
+    protected $sectionIdCache = [];
 
     /** @var array Memoized Event id lists, keyed by query. */
     protected $eventCache = [];
@@ -111,7 +122,6 @@ class FacetedSearch extends AbstractHelper
         $view = $this->getView();
         $this->api = $view->api();
         $this->siteId = isset($view->site) ? $view->site->id() : null;
-        $this->perPage = (int) $view->siteSetting('pagination_per_page', 24) ?: 24;
         $this->parseParams();
         return $this;
     }
@@ -137,8 +147,6 @@ class FacetedSearch extends AbstractHelper
         $domains = $this->stringList($query['domains'] ?? []);
         $this->noDomain = in_array(self::NONE, $domains, true);
         $this->domains = array_values(array_diff($domains, [self::NONE]));
-
-        $this->page = max(1, (int) ($query['page'] ?? 1));
     }
 
     protected function legacyTitleTerm(array $query): string
@@ -205,43 +213,94 @@ class FacetedSearch extends AbstractHelper
         return count($this->computeResultIds());
     }
 
-    public function page(): int
+    /**
+     * The result sections, in content-type order: one per selected type with at
+     * least one result.
+     *
+     * @return array template id => ['label' => string, 'count' => int]
+     */
+    public function sections(): array
     {
-        return $this->page;
-    }
-
-    public function perPage(): int
-    {
-        return $this->perPage;
-    }
-
-    public function totalPages(): int
-    {
-        return (int) ceil($this->totalCount() / $this->perPage) ?: 1;
+        $sections = [];
+        foreach ($this->contentTypes() as $tpl => $type) {
+            $count = count($this->sectionIds($tpl));
+            if ($count) {
+                $sections[$tpl] = ['label' => $type['label'], 'count' => $count];
+            }
+        }
+        return $sections;
     }
 
     /**
-     * Hydrated resources for the current page, sorted by dcterms:date ascending.
+     * Result ids of one content type, in display order (sortSection()); []
+     * when the type is not selected.
+     *
+     * @return int[]
+     */
+    public function sectionIds(int $tpl): array
+    {
+        if (!in_array($tpl, $this->types, true)) {
+            return [];
+        }
+        if (!isset($this->sectionIdCache[$tpl])) {
+            $this->sectionIdCache[$tpl] = $this->sortSection($tpl, $this->resolveType($tpl));
+        }
+        return $this->sectionIdCache[$tpl];
+    }
+
+    /**
+     * One batch of a section's results, hydrated, in display order. Offset 0
+     * is the section's first render; the "load more" fragment asks for the
+     * following offsets. Only the batch is hydrated.
      *
      * @return \Omeka\Api\Representation\ItemRepresentation[]
      */
-    public function pageResults(): array
+    public function sectionResults(int $tpl, int $offset = 0, int $limit = self::SECTION_BATCH): array
     {
-        $ids = $this->computeResultIds();
-        if (!$ids) {
+        $slice = array_slice($this->sectionIds($tpl), max(0, $offset), $limit);
+        if (!$slice) {
             return [];
         }
-        $query = [
-            'id' => $ids,
-            'sort_by' => 'dcterms:date',
-            'sort_order' => 'asc',
-            'page' => $this->page,
-            'per_page' => $this->perPage,
-        ];
-        if ($this->siteId) {
-            $query['site_id'] = $this->siteId;
+        $byId = [];
+        foreach ($this->api->search('items', ['id' => $slice])->getContent() as $item) {
+            $byId[$item->id()] = $item;
         }
-        return $this->api->search('items', $query)->getContent();
+        $ordered = [];
+        foreach ($slice as $id) {
+            if (isset($byId[$id])) {
+                $ordered[] = $byId[$id];
+            }
+        }
+        return $ordered;
+    }
+
+    /**
+     * Order a section's ids by the title its cards display, without the type
+     * tag: ComposeResourceTitle::sortKeys() supplies the text withoutType()
+     * starts with, so the composed-title rules stay in that helper.
+     *
+     * Keys compare case-insensitively by code point, ignoring leading
+     * punctuation (quotes, brackets); untitled resources go last, ties by id.
+     * In the People section, Hebrew names come before all others.
+     *
+     * @param int[] $ids
+     * @return int[]
+     */
+    protected function sortSection(int $tpl, array $ids): array
+    {
+        $keys = $this->getView()->plugin('ComposeResourceTitle')->sortKeys($ids, $tpl);
+        $hebrewFirst = $tpl === self::TPL_PERSON;
+        $rows = [];
+        foreach ($ids as $id) {
+            $key = preg_replace('/^[^\p{L}\p{N}]+/u', '', (string) ($keys[$id] ?? ''));
+            $key = mb_strtolower($key, 'UTF-8');
+            $group = $key === '' ? 2 : (($hebrewFirst && !preg_match('/^\p{Hebrew}/u', $key)) ? 1 : 0);
+            $rows[] = [$group, $key, $id];
+        }
+        usort($rows, function ($a, $b) {
+            return [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]];
+        });
+        return array_column($rows, 2);
     }
 
     // ---- result id resolution (resolve-then-union) -------------------------
@@ -249,7 +308,13 @@ class FacetedSearch extends AbstractHelper
     protected function computeResultIds(): array
     {
         if ($this->resultIds === null) {
-            $this->resultIds = $this->resolveIds();
+            $all = [];
+            foreach ($this->types as $tpl) {
+                foreach ($this->sectionIds($tpl) as $id) {
+                    $all[$id] = true;
+                }
+            }
+            $this->resultIds = array_keys($all);
         }
         return $this->resultIds;
     }
@@ -260,19 +325,29 @@ class FacetedSearch extends AbstractHelper
      */
     protected function resolveIds(): array
     {
-        $eventConstraintActive = $this->domainColumnsEnabled()
-            && (!empty($this->domains) || $this->noDomain);
-
-        // E: events matching the selected domain(s).
-        $eventSet = $eventConstraintActive ? $this->eventsMatchingDomain() : null;
-
         $all = [];
         foreach ($this->types as $tpl) {
-            foreach ($this->idsForType($tpl, $eventSet, $eventConstraintActive) as $id) {
+            foreach ($this->resolveType($tpl) as $id) {
                 $all[$id] = true;
             }
         }
         return array_keys($all);
+    }
+
+    /**
+     * Resolve one content type's result ids from the current filter state. Not
+     * memoized (see resolveIds()); sectionIds() memoizes the unswapped state.
+     */
+    protected function resolveType(int $tpl): array
+    {
+        $eventConstraintActive = $this->domainColumnsEnabled()
+            && (!empty($this->domains) || $this->noDomain);
+
+        // E: events matching the selected domain(s). Its queries are memoized
+        // by scalarIds(), so resolving several types runs them once.
+        $eventSet = $eventConstraintActive ? $this->eventsMatchingDomain() : null;
+
+        return $this->idsForType($tpl, $eventSet, $eventConstraintActive);
     }
 
     /**

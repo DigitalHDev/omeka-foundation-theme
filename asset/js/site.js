@@ -15,6 +15,7 @@
         setupViewSwitcher();
         setupLightbox();
         setupSearchFilters();
+        setupSectionLoadMore();
     });
 
     /* ------------------------------------------------------------------ *
@@ -44,13 +45,33 @@
 
         $('.close-search-panel').on('click', close);
 
-        // A click anywhere outside the open panel closes it. Clicks on the
+        // Other openers (the results page's "חיפוש חדש"): open the panel
+        // carrying the opener's form state - its search term and the content
+        // types currently ticked in it.
+        $('.open-search-panel').on('click', function (e) {
+            e.preventDefault();
+            var $source = $(this).closest('form');
+            var $panelForm = $searchPanel.find('form');
+            if ($source.length && $panelForm.length) {
+                $panelForm.find('input[name="q"]').val($source.find('input[name="q"]').val() || '');
+                var types = $source.find('input[name="types[]"]:checked').map(function () {
+                    return this.value;
+                }).get();
+                $panelForm.find('input[name="types[]"]').each(function () {
+                    this.checked = types.indexOf(this.value) !== -1;
+                });
+            }
+            open();
+            $('#panel-search-input').trigger('focus');
+        });
+
+        // A click anywhere outside the open panel closes it. Clicks on a
         // trigger are left alone, since that same click is what opened it.
         $(document).on('click', function (e) {
             if (!$searchPanel.hasClass('active')) {
                 return;
             }
-            if ($(e.target).closest('#search-panel, #search-trigger').length) {
+            if ($(e.target).closest('#search-panel, #search-trigger, .open-search-panel').length) {
                 return;
             }
             close();
@@ -313,6 +334,41 @@
         }
         $typeInputs.on('change', refreshDependentColumns);
         refreshDependentColumns();
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Search results: per-section "load more". Each button fetches the
+     * section's next batch (?section=<tpl>&offset=N, rendered by
+     * browse.phtml) and appends the cards to its section.
+     * ------------------------------------------------------------------ */
+    function setupSectionLoadMore() {
+        $('.section-load-more').on('click', function () {
+            var $btn = $(this);
+            var offset = parseInt($btn.attr('data-offset'), 10) || 0;
+            var total = parseInt($btn.attr('data-total'), 10) || 0;
+            var $content = $btn.closest('.search-section').find('.group-content');
+            if ($btn.prop('disabled')) {
+                return;
+            }
+            $btn.prop('disabled', true);
+            fetch($btn.attr('data-src') + '&offset=' + offset, { credentials: 'same-origin' })
+                .then(function (response) {
+                    return response.ok ? response.text() : '';
+                })
+                .then(function (html) {
+                    var added = $($.parseHTML(html.trim())).filter('.archive-item');
+                    $content.append(added);
+                    offset += added.length;
+                    $btn.attr('data-offset', offset);
+                    if (!added.length || offset >= total) {
+                        $btn.closest('.load-more-container').hide();
+                    }
+                })
+                .catch(function () { /* leave the button for a retry */ })
+                .then(function () {
+                    $btn.prop('disabled', false);
+                });
+        });
     }
 
     /* ------------------------------------------------------------------ *

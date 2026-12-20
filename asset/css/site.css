@@ -585,6 +585,7 @@ main a[href^="tel:"]::after,
   margin-top: 36px;
   display: flex;
   justify-content: flex-start;
+  gap: 12px;
 }
 .filter-apply-btn {
   background: var(--basalt);
@@ -599,6 +600,15 @@ main a[href^="tel:"]::after,
 .filter-apply-btn:hover {
   background: transparent;
   color: var(--basalt);
+}
+/* "חיפוש חדש": the outline counterpart of סינון. */
+.filter-new-search-btn {
+  background: transparent;
+  color: var(--basalt);
+}
+.filter-new-search-btn:hover {
+  background: var(--basalt);
+  color: #fff;
 }
 .section-hidden { display: none !important; }
 
@@ -1289,7 +1299,8 @@ body.lightbox-open {
 ---------------------------------------- */
 .load-more-container { text-align: center; margin: 40px 0; }
 
-#load-more {
+#load-more,
+.load-more-btn {
   background-color: transparent;
   border: 1px solid var(--basalt);
   color: var(--basalt);
@@ -1299,7 +1310,8 @@ body.lightbox-open {
   cursor: pointer;
   transition: all 0.3s ease;
 }
-#load-more:hover { background-color: #efefef; color: var(--basalt); border-color: #8f8d88; }
+#load-more:hover,
+.load-more-btn:hover { background-color: #efefef; color: var(--basalt); border-color: #8f8d88; }
 
 .pagination {
   display: flex;
@@ -1412,6 +1424,13 @@ body.lightbox-open {
   transform: translateY(-1px);
 }
 
+
+/* Search-results sections: 4 columns on desktop (the 1024px / 600px rules
+   below take over on smaller screens). */
+@media (min-width: 1025px) {
+  .search-sections.is-grid .archive-item { width: calc((100% - 72px) / 4); }
+}
+.section-count { font-weight: 400; }
 
 /* ----------------------------------------
    RESPONSIVE
