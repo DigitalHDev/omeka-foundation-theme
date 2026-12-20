@@ -54,7 +54,8 @@
             var $panelForm = $searchPanel.find('form');
             if ($source.length && $panelForm.length) {
                 $panelForm.find('input[name="q"]').val($source.find('input[name="q"]').val() || '');
-                var types = $source.find('input[name="types[]"]:checked').map(function () {
+                // A list page's drawer carries its one type as a hidden input.
+                var types = $source.find('input[name="types[]"]:checked, input[type="hidden"][name="types[]"]').map(function () {
                     return this.value;
                 }).get();
                 $panelForm.find('input[name="types[]"]').each(function () {
@@ -317,9 +318,13 @@
                 .toggleClass('ph-caret-down', !open);
         });
 
-        // The domain (תחום) column applies only when Events (16) or
-        // Documents (15) are among the selected item types.
+        // Search mode: the domain (תחום) column applies only when Events (16)
+        // or Documents (15) are among the selected item types. A list page
+        // (one type) has no type column and no gating.
         var $typeInputs = $drawer.find('.filter-col-types input[type="checkbox"]');
+        if (!$typeInputs.length) {
+            return;
+        }
         var $depCols = $drawer.find('.filter-col-domains');
         function refreshDependentColumns() {
             var enabled = false;

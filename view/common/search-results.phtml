@@ -8,6 +8,11 @@
  * next batch from browse.phtml's ?section=<tpl>&offset=N fragment (site.js,
  * setupSectionLoadMore()).
  *
+ * The drawer's columns come from FacetedSearch::columns(): type / decade /
+ * domain when several types are selected (search), the type's own columns when
+ * exactly one is (list page, e.g. ?types[]=18), which carries that type as a
+ * hidden types[] input.
+ *
  * @var \OmekaTheme\Helper\FacetedSearch $search  Already invoked.
  */
 $escape = $this->plugin('escapeHtml');
@@ -15,24 +20,14 @@ $escape = $this->plugin('escapeHtml');
 $browseUrl = $this->url('site/resource', ['controller' => 'item', 'action' => 'browse'], true);
 
 $term = $search->term();
-$selectedTypes = $search->selectedTypes();
-$selectedDecades = $search->selectedDecades();
-$selectedDomains = $search->selectedDomains();
-$domainsEnabled = $search->domainColumnsEnabled();
+$singleType = $search->singleType();
 
 $total = $search->totalCount();
 $sections = $search->sections();
 $batch = $search::SECTION_BATCH;
 
 // The current selection, carried by each section's "load more" fragment URL.
-$baseParams = array_filter([
-    'q' => $term !== '' ? $term : null,
-    'types' => $selectedTypes,
-    'decades' => $selectedDecades,
-    'domains' => $selectedDomains,
-], function ($v) {
-    return $v !== null && $v !== [] && $v !== '';
-});
+$baseParams = $search->queryParams();
 $sectionUrl = function ($tpl) use ($browseUrl, $baseParams) {
     return $browseUrl . '?' . http_build_query($baseParams + ['section' => $tpl]);
 };
@@ -55,36 +50,22 @@ $resultsTitle = $term !== ''
 <div id="filter-drawer" class="drawer-closed">
     <form class="section-container-1" method="GET" action="<?php echo $escape($browseUrl); ?>">
         <input type="hidden" name="q" value="<?php echo $escape($term); ?>">
+        <?php if ($singleType !== null): ?>
+        <input type="hidden" name="types[]" value="<?php echo (int) $singleType; ?>">
+        <?php endif; ?>
         <div class="filter-grid">
-            <div class="filter-col filter-col-types">
-                <h3>סוג</h3>
-                <?php foreach ($search->typeFacets() as $type): ?>
-                <label><input type="checkbox" name="types[]" value="<?php echo (int) $type['id']; ?>"
-                    <?php echo in_array($type['id'], $selectedTypes, true) ? 'checked' : ''; ?>>
-                    <?php echo $escape($type['label']); ?></label>
+            <?php foreach ($search->columns() as $column): ?>
+            <div class="filter-col <?php echo $escape($column['class']); ?><?php echo $column['disabled'] ? ' col-disabled' : ''; ?>">
+                <h3><?php echo $escape($column['title']); ?></h3>
+                <?php foreach ($column['entries'] as $entry): ?>
+                <label><input type="checkbox" name="<?php echo $escape($column['name']); ?>[]" value="<?php echo $escape($entry['value']); ?>"
+                    <?php echo $entry['selected'] ? 'checked' : ''; ?>
+                    <?php echo $column['disabled'] ? 'disabled' : ''; ?>>
+                    <?php echo $escape($entry['label']); ?>
+                    <?php if ($entry['count'] !== null): ?><span class="facet-count">(<?php echo (int) $entry['count']; ?>)</span><?php endif; ?></label>
                 <?php endforeach; ?>
             </div>
-
-            <div class="filter-col filter-col-decades">
-                <h3>שנים</h3>
-                <?php foreach ($search->decadeFacets() as $decade): ?>
-                <label><input type="checkbox" name="decades[]" value="<?php echo $escape($decade['value']); ?>"
-                    <?php echo $decade['selected'] ? 'checked' : ''; ?>>
-                    <?php echo $escape($decade['label']); ?>
-                    <span class="facet-count">(<?php echo (int) $decade['count']; ?>)</span></label>
-                <?php endforeach; ?>
-            </div>
-
-            <div class="filter-col filter-col-domains<?php echo $domainsEnabled ? '' : ' col-disabled'; ?>">
-                <h3>תחום</h3>
-                <?php foreach ($search->domainFacets() as $domain): ?>
-                <label><input type="checkbox" name="domains[]" value="<?php echo $escape($domain['value']); ?>"
-                    <?php echo $domain['selected'] ? 'checked' : ''; ?>
-                    <?php echo $domainsEnabled ? '' : 'disabled'; ?>>
-                    <?php echo $escape($domain['label']); ?>
-                    <span class="facet-count">(<?php echo (int) $domain['count']; ?>)</span></label>
-                <?php endforeach; ?>
-            </div>
+            <?php endforeach; ?>
         </div>
         <div class="filter-drawer-actions">
             <button type="submit" class="filter-apply-btn">סינון</button>

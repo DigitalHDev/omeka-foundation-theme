@@ -30,8 +30,8 @@ search UI they are also *displayed* as one "מדיה" checkbox.
 | `ceramic:publisher` | 515 | Document → Agent (`מו"ל`); with 13 the main direct Document → Org credit |
 | `dcterms:title` | 1 | Search (`in` = contains) |
 | `dcterms:date` | — | Sorting and decade facets |
-| `dcterms:type` | — | Event type facet; also marks a Document as video (`וידאו`) |
-| `cidoc:P19i_was_made_for` | — | Event *domain* facet (custom vocab #9); only on Events whose `dcterms:type` is `אירוע` |
+| `dcterms:type` | — | Own type of Orgs (custom vocab #3), Events (#8) and Documents (#7) — the list pages' type facet; also marks a Document as video (`וידאו`) |
+| `cidoc:P19i_was_made_for` | 221 | Event *domain* facet (custom vocab #9), on Events of any `dcterms:type`. The Document template also declares it, but only 12 Documents carry one and the search ignores it |
 
 The **ten** creator-role property ids are declared as `ROLE_PROPS` in
 [helper/ItemRelations.php](helper/ItemRelations.php) — **the source of truth for the role
@@ -108,7 +108,8 @@ intermediate node between an Organization and a Document.
 | Doc/Photo | Event / Org / Person | forward via 13, then Event's values | `HomeGraph::walkToType()` |
 | Org item set | Docs + Photos | per Org: reverse via `DIRECT_DOC_PROPS` (direct), **and** reverse via 13 + role props → Events → reverse 13 → Docs/Photos | `HomeGraph::orgDescendantPool()` |
 | Doc | Event's domain / type | forward via 13, then Event's `cidoc:P19i_was_made_for` / `dcterms:type` | `FacetedSearch` |
-| Person / Org | Events by date (decade facet) | reverse via role props (Person) / 13 (Org), one AdvancedSearch `lres` query | `FacetedSearch::agentsLinkedFromEvents()` |
+| Person / Org | Events by date / domain (decade and domain facets), Person's role facet | reverse via role props (Person) / 13 **and** role props (Org, as `ItemRelations::events()`), one AdvancedSearch `lres` query | `FacetedSearch::agentsLinkedFromEvents()` |
+| Doc | relation target's template (שיוך facet); Event dates (decade fallback when the Doc has no date of its own) | forward via 13, read as one DQL query over the value rows | `FacetedSearch::documentRelations()` |
 | Doc/Photo | parent Event | forward via 13, first value with template 16 | `ItemRelations::parentResource()` |
 | Event | parent Org | forward via 13, first value with template 18 | `ItemRelations::parentResource()` |
 | Event | its People, by role | forward via role props | `ItemRelations::creatorGroups()` |
@@ -170,15 +171,17 @@ per the SecondDegreeResources usage policy.
    file is unreachable for templates 15/16/17/18/20 (all route to bespoke partials), and
    editing it would change `SecondDegreeResources` behaviour, which CLAUDE.md requires be
    discussed first.
-4. **`FacetedSearch::agentsLinkedFromEvents()`'s Organization branch is still
-   `dcterms:relation`-only.** It does not follow role edges, so an Organization credited on
-   an Event but not affiliated with it is not matched by that branch, even though its item
-   page now lists that Event. Deliberately out of scope of the 2026-08 change.
 
 Other open items that touch the graph are listed under **Faceted search / results page →
 Open items** in `CLAUDE.md`.
 
 ## 7. Resolved
+
+- **`FacetedSearch::agentsLinkedFromEvents()`'s Organization branch was
+  `dcterms:relation`-only** (fixed 2026-12-20, with the list-page filter drawer). It now
+  follows 13 and the role properties, the same Events an Organization's item page lists, so
+  an Organization credited on an Event but not affiliated with it gets that Event's decade
+  and domain in the search.
 
 - **`ceramic:photographer` (512) was missing from `ROLE_PROPS`** (fixed 2026-08). The Event
   template declares it between 502 and 518; 84 Events carry it, crediting 29 distinct People,

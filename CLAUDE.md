@@ -93,7 +93,7 @@ name and the PHP configuration.
 `N` is the stage to stop after, numbered per call site. Home: 1 = image pool, 2 = hero,
 3 = discover tiles, 4 = selected-items fragment (add `&selected_items=1`). Search:
 1 = parseParams, 2 = computeResultIds, 3 = sectionResults (every section's first batch),
-4 = decadeFacets, 5 = domainFacets (5 runs everything). Stages 4 and 5 include the facet counts.
+4 = decadeFacets, 5 = columns (every drawer column; 5 runs everything). Stages 4 and 5 include the facet counts.
 The per-section title sort runs inside stage 2 (`totalCount()` builds the sorted section
 lists), so stage 3 is only the hydration of each section's first batch.
 
@@ -433,40 +433,63 @@ never duplicated into a role group. See `Relationships.md` §2–§4.
 The site search and its results page are implemented **theme-side**, deliberately **not** using
 the AdvancedSearch module's facets. The *domain* column holds values that live on Events but
 must also filter Documents by walking the graph (Document → its Event → the Event's domain),
-which AdvancedSearch/Reference cannot facet across. There is no event-type column any more
-(`etypes[]` was removed in December 2026).
+which AdvancedSearch/Reference cannot facet across.
 
-**Facet counts.** Each decade and domain checkbox shows `(N)`: the number of results the search
+**Two drawer modes** (`FacetedSearch::columns()`, fixed when the request is parsed):
+
+| Mode | When | Columns |
+|---|---|---|
+| Search | zero or several `types[]` (header search, home hero) | סוג (types, no counts), שנים, תחום (Events/Documents only) |
+| List | exactly one `types[]` — the content-type pages linked from the home page, e.g. `?types[]=18` | that type's own columns, below; no type column, the type rides as a hidden `types[]` |
+
+| List page | Columns |
+|---|---|
+| ארגונים (18) | שנים and תחום through the Org's Events; סוג ארגון = own `dcterms:type` (custom vocab #3) |
+| אירועים (16) | שנים, תחום and סוג אירוע (`dcterms:type`, custom vocab #8) — all the Event's own |
+| א.נשים (17) | שנים and תחום through their Events; תפקיד = the role properties (`ROLE_PROPS`) under which an Event credits them, labelled by the Event template's alternate labels, plus **אחר** for People holding no role |
+| מדיה (15) | שנים (own date, else the related Events' dates); סוג מדיה = הזמנה / קטלוג / עיתונות (`MEDIA_KINDS`, exact `dcterms:type` match) + **אחר** for every other type or none; שיוך = the template of the `dcterms:relation` target (ארגונים / אירועים / א.נשים) |
+
+An Org's Events are those that point at it via `dcterms:relation` **or** a role property
+(as `ItemRelations::events()`), in both modes. Each column is matched on its own: an Agent
+ticked for a decade and a domain may match through two different Events. Params of another
+mode or type are dropped by `parseParams()`.
+
+**Facet counts.** Every checkbox except the search-mode type column shows `(N)`: the number of results the search
 would return with that entry as its column's only selection and every *other* column as it is,
 so ticking entries never changes the counts in their own column. Unticked entries with a count
-of 0 are hidden; ticked ones always show, so they can be unticked. Domain counts cover Events
-and Documents only, since the domain filter does not apply to People/Orgs; when neither type
-is selected (the column is disabled) both are counted. Counts are computed on the server for
+of 0 are hidden; ticked ones always show, so they can be unticked. In search mode, domain
+counts cover Events and Documents only, since the domain filter does not apply to People/Orgs
+there; when neither type is selected (the column is disabled) both are counted. Counts are computed on the server for
 the submitted search, so ticking types in the open drawer does not update them until
 **סינון** is pressed. Each count re-runs the result resolution with the state swapped
 (`resolveWith()`), with `scalarIds()` memoized per query. The People/Org decade path is one
 id-only query per decade (`agentsLinkedFromEvents()`, AdvancedSearch `lres`); no Event is
-hydrated. Until 2026-12-16 it read every dated Event's values, which took the default search
-to 7–15s (see `optimization.md`). Measure the counts with `fsdebug=4`.
+hydrated; the domain and role paths use the same query. A Document's relation targets (for
+שיוך and the decade fallback) come from one DQL read of its `dcterms:relation` values
+(`documentRelations()`, as `ComposeResourceTitle::sortKeys()` does). Until 2026-12-16 the decade
+path read every dated Event's values, which took the default search to 7–15s (see
+`optimization.md`). Measure the counts with `fsdebug=4` (decades) and `fsdebug=5` (every column).
 
 **Pieces:**
 - `helper/FacetedSearch.php` — all query logic. Parses the request, does a *resolve-then-union*
-  of id-only (scalar) item queries per selected type, returns the paged results plus the
-  type list and the counted decade and domain lists. It **reuses `ItemRelations`
+  of id-only (scalar) item queries per selected type, returns the sectioned results plus the
+  drawer's columns with their counts (`columns()`). It **reuses `ItemRelations`
   constants/traversal rules and must not fork them** (same policy as SecondDegreeResources
   below). Candidate decade and domain values come from the Reference module.
-- `view/common/search-results.phtml` — the results layout: 3-column filter drawer (with
+- `view/common/search-results.phtml` — the results layout: 3-column filter drawer rendered from
+  `columns()` (with
   **סינון** and **חיפוש חדש**) and the result sections. Rendered by a branch in
   `view/omeka/site/item/browse.phtml` when search params are present (item-set / plain browse
   are unaffected). The result cards come from the shared `view/common/archive-item-card.phtml`
   with `tagged => true` (see **Thumbnail titles and the shared card**).
 - `view/common/site-header.phtml` — the search panel form and its content-type links feed the
   results page, as does the home hero's search form.
-- `asset/js/site.js` → `setupSearchFilters()` — filter-drawer toggle and gating of the domain
-  column; `setupSectionLoadMore()` — the per-section load-more buttons; `setupOverlays()` —
+- `asset/js/site.js` → `setupSearchFilters()` — filter-drawer toggle and, in search mode only,
+  gating of the domain column; `setupSectionLoadMore()` — the per-section load-more buttons; `setupOverlays()` —
   any `.open-search-panel` element (the drawer's **חיפוש חדש**) opens the search panel like the
   header magnifier, first copying its own form's state into the panel: the search term and
-  the content types currently ticked in the drawer (including changes not yet submitted).
+  the content types currently ticked in the drawer (including changes not yet submitted), or a
+  list page's hidden type.
 
 **Sections, no paging.** Results are grouped into one section per selected content type,
 in the content-type order (`FacetedSearch::sections()`, iterating `contentTypes()`), each
@@ -494,19 +517,24 @@ does; Omeka's visibility filters apply). Comparison is case-insensitive by code 
 **Param scheme** (on the item browse route): `q` (title *contains*, property `dcterms:title`
 type `in`), `types[]` (template ids 18/16/17/15 = Organizations/Events/People/Documents),
 `decades[]` (start year, or `none`), `domains[]` (`cidoc:P19i_was_made_for`, custom vocab #9,
-or `none`). The domain column is active only when Events(16) or Documents(15) are selected; a
-Document is matched through the Event it relates to. Decade for People/Orgs is derived from
-their related Events. Event *domain* lives in `cidoc:P19i_was_made_for` (only on events whose
-`dcterms:type` = אירוע).
+or `none`), and in list mode `kinds[]` (the type column: a `dcterms:type` value, or `none`),
+`roles[]` (role property id, or `none`) and `links[]` (template id 18/16/17). In search mode
+the domain column is active only when Events(16) or Documents(15) are selected, and a Document
+is matched through the Event it relates to. Event *domain* lives in `cidoc:P19i_was_made_for`
+on the Event, whatever its `dcterms:type` (most domain-bearing Events are untyped or תערוכה).
 
-Both `decades[]` and `domains[]` accept the value `none` (`FacetedSearch::NONE`), shown as the
-last checkbox in its column (ללא תאריך / ללא תחום) and OR'd with the other values:
+`decades[]`, `domains[]`, `kinds[]` and `roles[]` accept the value `none` (`FacetedSearch::NONE`),
+shown as the last checkbox in its column and OR'd with the other values:
 
-- `decades[]=none` — Events/Documents with no `dcterms:date` of their own; People/Orgs credited
-  by no dated Event, including those with no Event at all.
-- `domains[]=none` — Events with no domain (so every Event whose type is not אירוע); Documents
-  none of whose related Events has a domain, including Documents related to no Event. A
-  Document related to one Event with a domain and one without does **not** match.
+- `decades[]=none` (ללא תאריך) — Events with no `dcterms:date`; Documents with no date of their
+  own and no dated related Event; People/Orgs linked to no dated Event, including those with
+  no Event at all.
+- `domains[]=none` (ללא תחום) — Events with no domain; Documents none of whose related Events
+  has a domain, including Documents related to no Event (a Document related to one Event with
+  a domain and one without does **not** match); People/Orgs linked to no Event with a domain.
+- `kinds[]=none` — items with none of the column's listed values: for Orgs/Events every type
+  present, so "no type" (ללא סוג); for Documents every type but `MEDIA_KINDS` (אחר).
+- `roles[]=none` (אחר) — People credited by no Event under any role property.
 
 The decade list itself comes from Events and Documents only; Photographs are left out because
 the search never returns them.
