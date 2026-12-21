@@ -1,0 +1,47 @@
+<?php
+/**
+ * The flat result sections of an Organization or Event item page, in the
+ * search-results style. Each section has its label and count in the sticky
+ * .result-group-header, its first $batch cards (common/archive-item-card,
+ * tagged) and, when there are more, a load-more button. The button fetches
+ * the next batch from the item URL's ?section=<key>&offset=N fragment
+ * (site.js setupSectionLoadMore()); the page answers that fragment itself,
+ * since only it knows how to compute one section's list.
+ *
+ * Renders inside #results-container.search-sections, with a divider between
+ * sections. Empty sections are skipped.
+ *
+ * @var \Omeka\Api\Representation\ItemRepresentation $item
+ * @var array $sections Keyed by section key (a template id), in display order:
+ *     ['label' => string, 'resources' => resource[], 'namesOnly' => bool]
+ * @var int $batch Cards rendered up front per section.
+ */
+$escape = $this->plugin('escapeHtml');
+$partial = $this->plugin('partial');
+$first = true;
+?>
+<?php foreach ($sections as $sectionKey => $section): ?>
+<?php if (!$section['resources']) { continue; } ?>
+<?php if (!$first): ?><hr class="group-divider"><?php endif; $first = false; ?>
+<?php $count = count($section['resources']); ?>
+<div class="result-section search-section">
+    <div class="result-group-header"><?php echo $escape($section['label']); ?> <span class="section-count">(<?php echo $count; ?>)</span></div>
+    <div class="group-content">
+        <?php foreach (array_slice($section['resources'], 0, $batch) as $resource): ?>
+        <?php echo $partial('common/archive-item-card', [
+            'resource' => $resource,
+            'tagged' => true,
+            'namesOnly' => $section['namesOnly'],
+        ]); ?>
+        <?php endforeach; ?>
+    </div>
+    <?php if ($count > $batch): ?>
+    <div class="load-more-container">
+        <button type="button" class="load-more-btn section-load-more"
+            data-src="<?php echo $escape($item->url() . '?section=' . $sectionKey); ?>"
+            data-offset="<?php echo $batch; ?>"
+            data-total="<?php echo $count; ?>">טען עוד פריטים</button>
+    </div>
+    <?php endif; ?>
+</div>
+<?php endforeach; ?>

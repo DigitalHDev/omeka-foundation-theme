@@ -57,7 +57,9 @@ class ItemRelations extends AbstractHelper
      * unreachable for templates 15/16/17/18/20.
      *
      * The order below is the Event template's own declaration order and drives
-     * group order on every page that renders roles.
+     * group order on a Person/Organization page (eventsByRole()). The creators
+     * cloud (creatorGroups()) orders its groups creator, curator, then the
+     * rest by label.
      */
     const ROLE_PROPS = [501, 502, 512, 518, 511, 514, 503, 500, 506, 504];
 
@@ -321,9 +323,9 @@ class ItemRelations extends AbstractHelper
      * The People credited on an Organization's Events, for its page's
      * "א.נשים" section: the Events of events() (dcterms:relation and the role
      * properties), then forward via ROLE_PROPS on each, read through
-     * creatorGroups(). Any role, each Person once; Organizations credited on
-     * the same Events are left out. Sorted by name
-     * (ComposeResourceTitle::nameSortKey(): Hebrew first), ties by id.
+     * eventAgents() (creatorGroups(), People only). Any role, each Person
+     * once; Organizations credited on the same Events are left out. Sorted by
+     * name (ComposeResourceTitle::nameSortKey(): Hebrew first), ties by id.
      *
      * No queries of its own: creatorGroups() reads the Events' loaded values,
      * as the Event cards' participants column already does.
@@ -337,27 +339,13 @@ class ItemRelations extends AbstractHelper
         if ($this->templateId($item) !== self::TPL_ORGANIZATION) {
             return [];
         }
-        $compose = $this->getView()->plugin('ComposeResourceTitle');
-        $rows = [];
+        $people = [];
         foreach ($this->events($item) as $event) {
-            foreach ($this->creatorGroups($event) as $group) {
-                foreach ($group['agents'] as $agent) {
-                    if (isset($rows[$agent->id()]) || $this->templateId($agent) !== self::TPL_PERSON) {
-                        continue;
-                    }
-                    $rows[$agent->id()] = array_merge(
-                        $compose->nameSortKey(trim((string) $agent->displayTitle())),
-                        [$agent->id(), $agent]
-                    );
-                }
+            foreach ($this->eventAgents($event, self::TPL_PERSON) as $person) {
+                $people[$person->id()] = $person;
             }
         }
-        usort($rows, function ($a, $b) {
-            return [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]];
-        });
-        return array_map(function ($row) {
-            return $row[3];
-        }, $rows);
+        return $this->sortByName($people);
     }
 
     /**
@@ -496,6 +484,9 @@ class ItemRelations extends AbstractHelper
      * order the values appear on the Event; the two are not distinguished
      * visually.
      *
+     * Groups are ordered creator (501), curator (502), then the other roles
+     * by label, ascending — not in ROLE_PROPS order.
+     *
      * The role edges live on the Event (Event -> Agent, forward), so a
      * Document/Photograph borrows the groups of the Event it belongs to.
      *
@@ -527,8 +518,11 @@ class ItemRelations extends AbstractHelper
             }
         }
 
-        $groups = [];
-        foreach (self::ROLE_PROPS as $propertyId) {
+        // Group order: creator (501), then curator (502), then every other
+        // role by its label, ascending (ties in ROLE_PROPS order).
+        $lead = [];
+        $rest = [];
+        foreach (self::ROLE_PROPS as $index => $propertyId) {
             if (empty($byProperty[$propertyId])) {
                 continue;
             }
@@ -536,12 +530,63 @@ class ItemRelations extends AbstractHelper
                 array_values($byProperty[$propertyId]['people'] ?? []),
                 array_values($byProperty[$propertyId]['orgs'] ?? [])
             );
-            $groups[] = [
+            $group = [
                 'label' => $this->roleHeading($item, $propertyId),
                 'agents' => $agents,
             ];
+            if ($propertyId === self::PROP_CREATOR || $propertyId === self::PROP_CURATOR) {
+                $lead[$propertyId] = $group;
+            } else {
+                $rest[] = [$group['label'], $index, $group];
+            }
         }
-        return $groups;
+        ksort($lead);
+        usort($rest, function ($a, $b) {
+            return [$a[0], $a[1]] <=> [$b[0], $b[1]];
+        });
+        return array_merge(array_values($lead), array_column($rest, 2));
+    }
+
+    /**
+     * The Agents of one template on an Event, for the Event page's "ארגונים"
+     * and "א.נשים" sections: every Agent of that template creatorGroups()
+     * returns (any role property) and, for Organizations, the Organizations
+     * the Event references through dcterms:relation (13) — its host, the
+     * parent bar's target. Each Agent once, sorted by name
+     * (ComposeResourceTitle::nameSortKey(): Hebrew first), ties by id.
+     *
+     * No queries of its own: both edges are forward values already loaded on
+     * the Event. ceramic:mentionedOrganization / ceramic:mentionedPerson
+     * (522/523) are left out — being mentioned is not taking part, and the
+     * page's details drawer lists them.
+     *
+     * Event-only; returns [] for any other template.
+     *
+     * @param int $templateId TPL_PERSON or TPL_ORGANIZATION.
+     * @return AbstractResourceEntityRepresentation[]
+     */
+    public function eventAgents(AbstractResourceEntityRepresentation $event, $templateId)
+    {
+        if ($this->templateId($event) !== self::TPL_EVENT) {
+            return [];
+        }
+        $agents = [];
+        if ($templateId === self::TPL_ORGANIZATION) {
+            foreach ((array) $event->value('dcterms:relation', ['all' => true]) as $value) {
+                $linked = $value->valueResource();
+                if ($linked && $this->templateId($linked) === self::TPL_ORGANIZATION) {
+                    $agents[$linked->id()] = $linked;
+                }
+            }
+        }
+        foreach ($this->creatorGroups($event) as $group) {
+            foreach ($group['agents'] as $agent) {
+                if ($this->templateId($agent) === $templateId) {
+                    $agents[$agent->id()] = $agent;
+                }
+            }
+        }
+        return $this->sortByName($agents);
     }
 
     /**
@@ -825,6 +870,31 @@ class ItemRelations extends AbstractHelper
         $resources = $this->api->search('items', $query)->getContent();
         $this->subjectCache[$key] = $resources;
         return $resources;
+    }
+
+    /**
+     * Resources sorted by display title with ComposeResourceTitle::nameSortKey()
+     * (Hebrew first, then the rest by code point, untitled last), ties by id.
+     *
+     * @param AbstractResourceEntityRepresentation[] $resources
+     * @return AbstractResourceEntityRepresentation[] Re-indexed from 0.
+     */
+    protected function sortByName(array $resources)
+    {
+        $compose = $this->getView()->plugin('ComposeResourceTitle');
+        $rows = [];
+        foreach ($resources as $resource) {
+            $rows[] = array_merge(
+                $compose->nameSortKey(trim((string) $resource->displayTitle())),
+                [$resource->id(), $resource]
+            );
+        }
+        usort($rows, function ($a, $b) {
+            return [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]];
+        });
+        return array_map(function ($row) {
+            return $row[3];
+        }, $rows);
     }
 
     protected function templateId(AbstractResourceEntityRepresentation $resource)

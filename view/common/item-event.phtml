@@ -5,8 +5,11 @@
  * page chrome (header/footer) comes from view/layout/layout.phtml.
  *
  * Events carry no media of their own: the hero image is borrowed from a related
- * Document, and the results grid holds the Documents and Photographs that
- * reference this Event. The back-link bar points at the Event's Organization.
+ * Document. Below the hero, three flat sections in the search-results style
+ * (common/item-sections): ארגונים and א.נשים (eventAgents(): the Event's
+ * dcterms:relation Organizations and the Agents credited under a role
+ * property, by name) and מדיה (the Documents and Photographs that reference
+ * this Event, by date). The back-link bar points at the Event's Organization.
  *
  * @var \Omeka\Api\Representation\ItemRepresentation $item
  */
@@ -23,8 +26,47 @@ $this->placeholder('documentTitle')->set(
 );
 
 // Perf probe: ?irdebug=N&probe=TOKEN (see helper/PerfProbe.php). Stages:
-//   1 = parentResource, 2 = creatorGroups, 3 = relatedDocsAndPhotos (3 = full run).
+//   1 = parentResource, 2 = creatorGroups, 3 = eventAgents (orgs and people),
+//   4 = relatedDocsAndPhotos (4 = full run).
 $probe = $this->PerfProbe()->begin('irdebug');
+
+// One section's full list, keyed by template id: 18 = Organizations,
+// 17 = People, 15 = Documents and Photographs together.
+$sectionList = function ($sectionTpl) use ($relations, $item) {
+    if ($sectionTpl === 18 || $sectionTpl === 17) {
+        return $relations->eventAgents($item, $sectionTpl);
+    }
+    if ($sectionTpl === 15) {
+        return $relations->relatedDocsAndPhotos([$item]);
+    }
+    return [];
+};
+
+// Sections render their first $batch cards, as on an Organization page and
+// the search results (FacetedSearch::SECTION_BATCH, not referenced by class
+// name: see CLAUDE.md, Content type order).
+$batch = 8;
+
+// "Load more" fragment: ?section=<template id>&offset=N returns that
+// section's next batch of cards only (site.js setupSectionLoadMore()).
+$fragmentSection = (int) $this->params()->fromQuery('section');
+if ($fragmentSection && !$probe->active()) {
+    $offset = max(0, (int) $this->params()->fromQuery('offset'));
+    $cards = '';
+    foreach (array_slice($sectionList($fragmentSection), $offset, $batch) as $resource) {
+        $cards .= $this->partial('common/archive-item-card', [
+            'resource' => $resource,
+            'tagged' => true,
+            'namesOnly' => $fragmentSection === 17,
+        ]);
+    }
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    echo $cards;
+    exit;
+}
 
 // No borrowable Document image: fall back to the per-template placeholder. The
 // markup flags it so the hero renders it small (200px), not filling the column.
@@ -40,8 +82,20 @@ $parentLinkTitle = $parent ? $relations->parentLinkTitle($parent) : '';
 $probe->stage(1, 'parentResource', $parent ? $parent->id() : null);
 $creatorGroups = $relations->creatorGroups($item);
 $probe->stage(2, 'creatorGroups', count($creatorGroups));
-$related = $relations->relatedDocsAndPhotos([$item]);
-$probe->stage(3, 'relatedDocsAndPhotos', count($related));
+$organizations = $sectionList(18);
+$people = $sectionList(17);
+$probe->stage(3, 'eventAgents', count($organizations) + count($people));
+$related = $sectionList(15);
+$probe->stage(4, 'relatedDocsAndPhotos', count($related));
+
+// Sections in the content-type order, keyed by template id.
+$typeLabels = $this->plugin('ResourceTypeLabel')->contentTypes();
+$sections = [
+    18 => ['label' => $typeLabels[18]['label'], 'resources' => $organizations, 'namesOnly' => false],
+    17 => ['label' => $typeLabels[17]['label'], 'resources' => $people, 'namesOnly' => true],
+    15 => ['label' => $typeLabels[15]['label'], 'resources' => $related, 'namesOnly' => false],
+];
+$hasSections = $organizations || $people || $related;
 
 // Expandable "show more" details drawer. The creator-role properties are
 // deliberately absent — they are already rendered as the creators cloud — and
@@ -58,11 +112,6 @@ foreach ($detailGroups as $group) {
     }
 }
 $hasDetails = (bool) $detailRows;
-
-$partial = $this->plugin('partial');
-$renderCard = function ($resource) use ($partial) {
-    echo $partial('common/archive-item-card', ['resource' => $resource]);
-};
 ?>
 
 <section class="section-container item-hero-grid condensed">
@@ -112,12 +161,12 @@ $renderCard = function ($resource) use ($partial) {
     </div>
 </section>
 
-<?php if ($related): ?>
+<?php if ($hasSections): ?>
 <hr class="group-divider">
 
 <section class="section-container" id="related-items">
     <div class="view-controls">
-        <h3 class="related-title">מדיה</h3>
+        <h3 class="related-title">פריטים קשורים</h3>
         <div class="view-controls-actions">
             <div class="switcher-buttons">
                 <button id="grid-view-btn" class="active" aria-label="תצוגת רשת"><i class="ph-light ph-squares-four"></i></button>
@@ -126,12 +175,12 @@ $renderCard = function ($resource) use ($partial) {
         </div>
     </div>
 
-    <div id="results-container" class="is-grid">
-        <div class="result-section">
-            <div class="group-content">
-                <?php foreach ($related as $resource) { $renderCard($resource); } ?>
-            </div>
-        </div>
+    <div id="results-container" class="is-grid search-sections">
+        <?php echo $this->partial('common/item-sections', [
+            'item' => $item,
+            'sections' => $sections,
+            'batch' => $batch,
+        ]); ?>
     </div>
 </section>
 <?php endif; ?>

@@ -208,30 +208,11 @@ $renderCard = function ($resource, $showType = true) use ($partial) {
 
     <div id="results-container" class="is-grid<?php echo $isOrganization ? ' search-sections' : ''; ?>">
         <?php if ($isOrganization): ?>
-        <?php $first = true; foreach ($orgSections as $sectionTpl => $section): ?>
-        <?php if (!$first): ?><hr class="group-divider"><?php endif; $first = false; ?>
-        <?php $count = count($section['resources']); ?>
-        <div class="result-section search-section">
-            <div class="result-group-header"><?php echo $escape($section['label']); ?> <span class="section-count">(<?php echo $count; ?>)</span></div>
-            <div class="group-content">
-                <?php foreach (array_slice($section['resources'], 0, $orgBatch) as $resource): ?>
-                <?php echo $partial('common/archive-item-card', [
-                    'resource' => $resource,
-                    'tagged' => true,
-                    'namesOnly' => $section['namesOnly'],
-                ]); ?>
-                <?php endforeach; ?>
-            </div>
-            <?php if ($count > $orgBatch): ?>
-            <div class="load-more-container">
-                <button type="button" class="load-more-btn section-load-more"
-                    data-src="<?php echo $escape($item->url() . '?section=' . $sectionTpl); ?>"
-                    data-offset="<?php echo $orgBatch; ?>"
-                    data-total="<?php echo $count; ?>">טען עוד פריטים</button>
-            </div>
-            <?php endif; ?>
-        </div>
-        <?php endforeach; ?>
+        <?php echo $partial('common/item-sections', [
+            'item' => $item,
+            'sections' => $orgSections,
+            'batch' => $orgBatch,
+        ]); ?>
         <?php else: ?>
         <?php if ($eventGroups): ?>
         <div class="result-section">

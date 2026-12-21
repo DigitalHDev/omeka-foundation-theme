@@ -103,7 +103,7 @@ them, so there is no ambiguity, but the stage numbers mean different things per 
 | Partial | Templates | Stages |
 |---|---|---|
 | `item-person-org.phtml` | 17, 18 | 1 = eventsByRole (Person) / eventPeople (Org), 2 = events, 3 = documents, 4 = galleryTiles |
-| `item-event.phtml` | 16 | 1 = parentResource, 2 = creatorGroups, 3 = relatedDocsAndPhotos |
+| `item-event.phtml` | 16 | 1 = parentResource, 2 = creatorGroups, 3 = eventAgents (orgs and people), 4 = relatedDocsAndPhotos |
 | `item-document.phtml` | 15, 20 | 1 = parentResource, 2 = creatorGroups |
 
 Stage 2 is the useful one in each: on a Person/Org it brackets the reverse role-property
@@ -287,7 +287,8 @@ configured in `config/theme.ini`.
 All three share the same chrome: a back-link parent bar, a hero, an expandable details
 drawer and the `commentForm` feedback card. Person/Org and Event pages add a results
 grid with a grid/list switcher: Person/Org get their related Events, Documents and
-installation photos, an Event gets the Documents and Photographs that reference it.
+installation photos, an Event gets its Organizations, People and the Documents and
+Photographs that reference it.
 **A Document/Photograph page has no results grid** — it ends after the details drawer.
 
 ### Hero intro
@@ -451,6 +452,25 @@ card follow, as on a Person page. The details drawer (after the hero's external 
 holds only שמות נוספים (`dcterms:alternative`) and קישורים לזהות
 (`dcterms:isReferencedBy`) on an Organization; a Person also has שם פרטי / שם משפחה.
 
+The section markup — header with count, first batch of tagged cards, load-more button —
+is one shared partial, `view/common/item-sections.phtml` (params `item`, `sections`
+keyed by template id with `label` / `resources` / `namesOnly`, and `batch`), used by the
+Organization and Event pages. Each page answers its own `?section=&offset=` fragment,
+since only it knows how to compute one section's list.
+
+An **Event** page has the same kind of sections below the hero, under **פריטים קשורים**
+with the grid/list switcher, then the feedback card:
+
+| Section | Source | Order |
+|---|---|---|
+| **ארגונים** | `eventAgents($event, 18)` — Orgs the Event references via `dcterms:relation`, plus Orgs credited under any role property | by name, `nameSortKey()` |
+| **א.נשים** | `eventAgents($event, 17)` — People credited under any role property; names-only in list view | by name |
+| **מדיה** | `relatedDocsAndPhotos([$event])` — Documents and Photographs that reference it via `dcterms:relation`, each once (`?section=15` covers both) | by date |
+
+Mentioned Orgs and People (`ceramic:mentionedOrganization` / `ceramic:mentionedPerson`)
+stay in the details drawer only. The hero's creators cloud stays as well, so a credited
+Agent appears both there (under their role) and as a card.
+
 The item-child pages set the body class to `item-child` **only**. Adding `item` would pull
 in `.item .item-hero-grid` and `.item .hero-title` from `site.css`, which restyle the
 full-size hero and must not apply to the condensed layout.
@@ -459,7 +479,7 @@ All the CSS these pages need already exists in `asset/css/site.css` (`.item-pare
 `.item-hero-grid.condensed`, `.item-child .hero-file-link`, `.creators-link-cloud`,
 `.gallery-item`, …) and all the JS in `asset/js/site.js` (`setupItemDetails`,
 `setupViewSwitcher`, `setupLightbox`, and `setupSectionLoadMore` for the Organization
-sections' load-more).
+and Event sections' load-more).
 
 **Not implemented:** the newer modal feedback form (`.item-feedback-open-btn` /
 `#item-feedback-modal`) from the design has no CSS in `site.css` and no JS in `site.js`;
@@ -469,8 +489,9 @@ the pages use the inline `commentForm` card instead.
 `parentResource()` (the parent-bar target), `creatorGroups()` (**Agents** grouped by
 creator-role property), `mediaTiles()` (one resource's own files as gallery tiles —
 currently unused by any template),
-`relatedDocsAndPhotos()`, `orgDocuments()` and `eventPeople()` (the Organization page's
-מדיה and א.נשים sections above), `directDocuments()` (an Org's own Documents, read by
+`relatedDocsAndPhotos()`, `eventAgents()` (an Event's Organizations or People, for
+its page's sections), `orgDocuments()` and `eventPeople()` (the Organization page's
+מדיה and א.נשים sections above; `eventPeople()` reads `eventAgents()` per Event), `directDocuments()` (an Org's own Documents, read by
 `orgDocuments()`) and `docsFromEventsByRole()` (an Org's Event Documents grouped by role —
 currently unused by any template; all four return `[]` for any other template), and
 `primaryFileLink()` (the hero "open file" target, or the YouTube link for a video
@@ -481,6 +502,10 @@ chip will be shown, and `name` stays the plain display title for list view).
 **The creators cloud carries Organizations as well as People.** The role properties in
 `ItemRelations::ROLE_PROPS` take an *Agent* — template 17 or 18 — so `creatorGroups()`
 returns both, People first then Orgs within each role group, with no visual distinction.
+Its groups are ordered יוצר.ת (`ceramic:creator` 501), אוצר.ת (`ceramic:curator` 502), then
+the other roles by label, ascending — on the Event page and on a Document/Photograph page,
+which borrows its Event's groups. A Person/Org page's `eventsByRole()` keeps the
+`ROLE_PROPS` order.
 Its group key is therefore **`agents`**, not `people`; both call sites
 (`item-event.phtml`, `item-document.phtml`) iterate `$group['agents']`. Symmetrically,
 `eventsByRole()` groups an Organization's Events by role the way a Person's already were,
@@ -602,7 +627,7 @@ The decade list itself comes from Events and Documents only; Photographs are lef
 the search never returns them.
 
 Fragment-only params: `section` (template id) and `offset` (see **Sections, no paging**).
-The same two params on an Organization's item URL return that page's section cards
+The same two params on an Organization's or Event's item URL return that page's section cards
 (see **Item show pages**).
 
 **Open items:** Photographs (template 20) are currently folded into Documents rather than shown as their

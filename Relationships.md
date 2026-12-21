@@ -36,8 +36,9 @@ search UI they are also *displayed* as one "מדיה" checkbox.
 The **ten** creator-role property ids are declared as `ROLE_PROPS` in
 [helper/ItemRelations.php](helper/ItemRelations.php) — **the source of truth for the role
 set** — and mirrored in [helper/FacetedSearch.php](helper/FacetedSearch.php). The array's
-order is the Event template's own declaration order and drives group order on every page
-that renders roles. Their human labels are not hardcoded — `ItemRelations::eventsByRole()`
+order is the Event template's own declaration order and drives the role-group order of a
+Person/Organization page (`eventsByRole()`). The creators cloud (`creatorGroups()`) orders
+its groups creator (501), curator (502), then the other roles by label. Their human labels are not hardcoded — `ItemRelations::eventsByRole()`
 and `creatorGroups()` read each property's Event-template alternate label at runtime, so it
 appears in the site language.
 
@@ -116,13 +117,15 @@ intermediate node between an Organization and a Document.
 | Event | parent Org | forward via 13, first value with template 18 | `ItemRelations::parentResource()` |
 | Event | its People, by role | forward via role props | `ItemRelations::creatorGroups()` |
 | Event | its Orgs, by role | forward via role props | `ItemRelations::creatorGroups()` |
+| Event | its Orgs / its People (item page sections) | forward via 13 (Orgs only) ∪ forward via role props, each once | `ItemRelations::eventAgents()` |
 | Doc/Photo | its People, by role | parent Event, then forward via role props | `ItemRelations::creatorGroups()` |
 | Event | Docs + Photos | reverse via 13, both templates merged | `ItemRelations::relatedDocsAndPhotos()` |
 
-The last five rows feed the item-child item pages (`view/common/item-document.phtml`,
+The last six rows feed the item-child item pages (`view/common/item-document.phtml`,
 `view/common/item-event.phtml`) — see **Item show pages** in `CLAUDE.md`. They introduce no
 new edges: `parentResource()` walks the existing Doc/Photo → Event and Event → Org edges
-forwards, and `creatorGroups()` walks the existing Event → Person role edges forwards.
+forwards, and `creatorGroups()` / `eventAgents()` walk the existing Event → Agent role edges
+forwards (`eventAgents()` also the Event → Org edge via 13).
 `parentResource()` falls back to a directly-referenced Org or Person for a Document that has
 no Event (the dashed edge in §3), since otherwise such a Document would show no parent bar.
 
