@@ -137,12 +137,6 @@ footer {
 }
 
 .section-container { padding: 0rem var(--page-gutter) var(--space-section); }
-.related-title {
-  font-family: var(--font-narkiss);
-  font-size: var(--type-subheading);
-  font-weight: 500;
-  margin: 0;
-}
 .section-title{
   font-family: var(--font-narkiss);
   font-weight: 500;
@@ -809,6 +803,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   margin: 0 0 1rem;
 }
 .view-controls-actions {
+  margin-inline-start: auto;
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -984,9 +979,6 @@ body:not(.item) #results-container.is-grid {
   padding-bottom: 8px;
   margin: 20px 0 16px 0;
   text-align: right;
-}
-.item .related-title {
-  font-size: 1.7rem;
 }
 .item .result-group-header,
 .item-child .result-group-header {

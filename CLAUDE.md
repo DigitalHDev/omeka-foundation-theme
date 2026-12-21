@@ -469,7 +469,7 @@ keyed by template id with `label` / `resources` / `namesOnly` and optional `grou
 `batch`), used by the Person, Organization and Event pages. Each page answers its own `?section=&offset=` fragment,
 since only it knows how to compute one section's list.
 
-An **Event** page has the same kind of sections below the hero, under **פריטים קשורים**
+An **Event** page has the same kind of sections below the hero,
 with the grid/list switcher, then the feedback card:
 
 | Section | Source | Order |
