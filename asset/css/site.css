@@ -946,27 +946,30 @@ body:not(.item) #results-container.is-grid {
 .is-list .archive-item.names-only .item-visual,
 .is-list .archive-item.names-only .meta-col:not(.title-col) { display: none; }
 
-/* An Event card in the search results (.is-event-card): .item-link is a <div>
-   there, the image and the title link to the Event and each participant to
+/* An Event, Document or Photograph card in the tagged results
+   (.is-linked-card): .item-link is a <div> there, the image and the title
+   link to the resource and each participant to
    their page. Those links stay inline and underlined, and the card's hover
    recolours only the image. The id outranks the generic `main a:not(...)`
    text-link rule, which would make them blocks. List view: thumbnail, title,
-   year, participants; grid view shows the title alone. */
-.is-event-card .item-link { cursor: auto; }
+   year, participants; grid view shows the title alone. A Document's grid
+   caption (.item-name-composed) is a link too, but not underlined. */
+.is-linked-card .item-link { cursor: auto; }
 #results-container a.item-visual-link { display: block; opacity: 1; }
 .item-link:hover .item-name.item-name-linked { color: inherit; }
-#results-container .is-event-card .item-name-linked a,
-#results-container .is-event-card .participants-col a {
+#results-container .is-linked-card .item-name-linked a,
+#results-container .is-linked-card .participants-col a {
   display: inline;
   text-decoration: underline;
   text-underline-offset: 0.15em;
   opacity: 1;
 }
-#results-container .is-event-card .item-name-linked a:hover,
-#results-container .is-event-card .participants-col a:hover { color: var(--oxide-red); }
+#results-container .is-linked-card .item-name-linked a:hover,
+#results-container .is-linked-card .participants-col a:hover { color: var(--oxide-red); }
+#results-container .is-linked-card .item-name-composed a { text-decoration: none; }
 /* Thumbnail column as wide as the thumbnail; of the rest, title 45%, year 10%,
    participants 45%. */
-.is-list .archive-item.is-event-card .item-link { grid-template-columns: auto 45fr 10fr 45fr; }
+.is-list .archive-item.is-linked-card .item-link { grid-template-columns: auto 45fr 10fr 45fr; }
 
 /* ----------------------------------------
    GROUPED RESULTS HEADERS

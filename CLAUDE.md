@@ -339,7 +339,7 @@ column, and the plain title in list view, which has its own artist/date/medium c
 would otherwise say the same things twice. Flipping that choice is deleting the
 `.is-list .item-name-*` rules; no JS is involved, the switcher is a class toggle.
 
-A tagged **Event** card (`.is-event-card`) has one title in both views,
+A tagged **Event** card (`.is-linked-card`) has one title in both views,
 `ComposeResourceTitle::taggedLink()`: the orange `dcterms:type` tag, two spaces, then the
 plain title as a link to the Event. Grid view shows that title alone; list view has four
 columns: thumbnail, title, year (`cardData()`'s `year`, the first four digits of
@@ -350,6 +350,13 @@ each name links to its page, names separated by a space with no-break spaces ins
 name). The title and participant links are underlined. Links cannot nest, so such a
 card's `.item-link` is a `<div>` and only the image (`.item-visual-link`) and the links
 inside it are links.
+
+A tagged **Document or Photograph** card (the מדיה section of the search results, the
+`?types[]=15` list page and an Organization page) shares the Event card's `.is-linked-card`
+markup, list columns and column widths: thumbnail, `taggedLink()` title, year (its own
+`dcterms:date`) and participants (`participantLinks()`, which reads its parent Event's
+credits through `creatorGroups()`). Grid view keeps the `tagged()` caption, as a
+non-underlined link. A Person page's מדיה cards are untagged and keep artist/date/medium.
 
 ### Section labels and the parent bar
 
