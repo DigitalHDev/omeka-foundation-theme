@@ -288,6 +288,79 @@ class ItemRelations extends AbstractHelper
     }
 
     /**
+     * All of an Organization's Documents in one list, for its page's single
+     * "מדיה" section: its own (directDocuments(), first degree) and those of
+     * its Events (relatedByTemplate() over events(), second degree), each
+     * Document once, sorted by date. Adds no queries over directDocuments()
+     * plus docsFromEventsByRole(), which it replaces on the page: subjects()
+     * memoizes, and these are the same Events.
+     *
+     * Organization-only; returns [] for any other template. A Person page's
+     * "מדיה" stays relatedByTemplate($events, TPL_DOCUMENT).
+     *
+     * @return AbstractResourceEntityRepresentation[]
+     */
+    public function orgDocuments(AbstractResourceEntityRepresentation $item)
+    {
+        if ($this->templateId($item) !== self::TPL_ORGANIZATION) {
+            return [];
+        }
+        $documents = [];
+        foreach ($this->directDocuments($item) as $document) {
+            $documents[$document->id()] = $document;
+        }
+        foreach ($this->relatedByTemplate($this->events($item), self::TPL_DOCUMENT) as $document) {
+            $documents[$document->id()] = $document;
+        }
+        $documents = array_values($documents);
+        $this->sortByDate($documents);
+        return $documents;
+    }
+
+    /**
+     * The People credited on an Organization's Events, for its page's
+     * "א.נשים" section: the Events of events() (dcterms:relation and the role
+     * properties), then forward via ROLE_PROPS on each, read through
+     * creatorGroups(). Any role, each Person once; Organizations credited on
+     * the same Events are left out. Sorted by name
+     * (ComposeResourceTitle::nameSortKey(): Hebrew first), ties by id.
+     *
+     * No queries of its own: creatorGroups() reads the Events' loaded values,
+     * as the Event cards' participants column already does.
+     *
+     * Organization-only; returns [] for any other template.
+     *
+     * @return AbstractResourceEntityRepresentation[]
+     */
+    public function eventPeople(AbstractResourceEntityRepresentation $item)
+    {
+        if ($this->templateId($item) !== self::TPL_ORGANIZATION) {
+            return [];
+        }
+        $compose = $this->getView()->plugin('ComposeResourceTitle');
+        $rows = [];
+        foreach ($this->events($item) as $event) {
+            foreach ($this->creatorGroups($event) as $group) {
+                foreach ($group['agents'] as $agent) {
+                    if (isset($rows[$agent->id()]) || $this->templateId($agent) !== self::TPL_PERSON) {
+                        continue;
+                    }
+                    $rows[$agent->id()] = array_merge(
+                        $compose->nameSortKey(trim((string) $agent->displayTitle())),
+                        [$agent->id(), $agent]
+                    );
+                }
+            }
+        }
+        usort($rows, function ($a, $b) {
+            return [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]];
+        });
+        return array_map(function ($row) {
+            return $row[3];
+        }, $rows);
+    }
+
+    /**
      * Build the "דפדוף" gallery tiles from the Documents and Photographs
      * connected to this Person/Org (second degree, via their Events).
      *

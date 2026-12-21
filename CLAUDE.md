@@ -102,7 +102,7 @@ them, so there is no ambiguity, but the stage numbers mean different things per 
 
 | Partial | Templates | Stages |
 |---|---|---|
-| `item-person-org.phtml` | 17, 18 | 1 = eventsByRole, 2 = events, 3 = documents, 4 = docGroups, 5 = galleryTiles |
+| `item-person-org.phtml` | 17, 18 | 1 = eventsByRole (Person) / eventPeople (Org), 2 = events, 3 = documents, 4 = galleryTiles |
 | `item-event.phtml` | 16 | 1 = parentResource, 2 = creatorGroups, 3 = relatedDocsAndPhotos |
 | `item-document.phtml` | 15, 20 | 1 = parentResource, 2 = creatorGroups |
 
@@ -416,19 +416,32 @@ only select resources with a confirmed image, so they never show a placeholder. 
 פריטים נבחרים masonry does: `orgDescendantPool()` falls back to `ResourcePlaceholder`. The דפדוף gallery tiles are media files rather than resources
 and keep skipping a thumb-less entry.
 
-**Publications are split differently for a Person and for an Organization**, on purpose.
-A Person has no direct Document edge, so their single **מדיה** section is the
-second-degree list reached through their Events — unchanged since the redesign. An
-Organization *does* own Documents directly, so its page renders two sibling sections:
+**The Person and Organization results grids differ**, on purpose.
 
-| Section | Organization (18) | Person (17) |
+A **Person** page keeps the original layout: **אירועים** grouped by the role under which
+they took part (`eventsByRole()`, with `#event-group-N` anchors for the hero's role
+links), then a single **מדיה** section — `relatedByTemplate($events, 15)`, the
+second-degree list reached through their Events, since a Person has no direct Document
+edge. Do not change what **מדיה** means for a Person.
+
+An **Organization** page renders three flat sections in the search-results style, in
+the content-type order, each headed by its `ResourceTypeLabel` label and count (the
+sticky `.result-group-header`), with tagged cards (`tagged => true`, as on the search
+page) in four columns (`.search-sections`):
+
+| Section | Source | Order |
 |---|---|---|
-| **מדיה** | `directDocuments()` — the Org's own Documents, first degree | `relatedByTemplate($events, 15)` — through their Events |
-| **מדיה מארועים** | `docsFromEventsByRole()` — through its Events, grouped and headed by the Org's role in each Event (affiliation group leads, unlabeled) | *not rendered* |
+| **אירועים** | `events()` — `dcterms:relation` and the role properties | by date, oldest first |
+| **א.נשים** | `eventPeople()` — People credited on those Events under any role property; names-only in list view | by name, `nameSortKey()` |
+| **מדיה** | `orgDocuments()` — `directDocuments()` plus the Documents of its Events, each once | by date |
 
-Do not add **מדיה מארועים** to Person pages, and do not change what **מדיה** means
-for a Person. The second section reuses the existing `.result-subgroup` /
-`.result-subgroup-header` markup from the אירועים section — no new CSS or JS.
+Each section shows 8 cards; **טען עוד פריטים** reveals the next 8. Unlike the search
+page there is no fragment request: every card is rendered on the server, those past
+the first 8 with `.is-deferred` (the card partial's `deferred` param), and
+`site.js` `setupRevealMore()` un-hides them. The **דפדוף** gallery and the feedback
+card follow, as on a Person page. The details drawer (after the hero's external links)
+holds only שמות נוספים (`dcterms:alternative`) and קישורים לזהות
+(`dcterms:isReferencedBy`) on an Organization; a Person also has שם פרטי / שם משפחה.
 
 The item-child pages set the body class to `item-child` **only**. Adding `item` would pull
 in `.item .item-hero-grid` and `.item .hero-title` from `site.css`, which restyle the
@@ -437,7 +450,8 @@ full-size hero and must not apply to the condensed layout.
 All the CSS these pages need already exists in `asset/css/site.css` (`.item-parent-bar`,
 `.item-hero-grid.condensed`, `.item-child .hero-file-link`, `.creators-link-cloud`,
 `.gallery-item`, …) and all the JS in `asset/js/site.js` (`setupItemDetails`,
-`setupViewSwitcher`, `setupLightbox`).
+`setupViewSwitcher`, `setupLightbox`, and `setupRevealMore` for the Organization
+sections' load-more).
 
 **Not implemented:** the newer modal feedback form (`.item-feedback-open-btn` /
 `#item-feedback-modal`) from the design has no CSS in `site.css` and no JS in `site.js`;
@@ -447,8 +461,10 @@ the pages use the inline `commentForm` card instead.
 `parentResource()` (the parent-bar target), `creatorGroups()` (**Agents** grouped by
 creator-role property), `mediaTiles()` (one resource's own files as gallery tiles —
 currently unused by any template),
-`relatedDocsAndPhotos()`, `directDocuments()` / `docsFromEventsByRole()` (the two
-Organization publication sections above — both return `[]` for any other template), and
+`relatedDocsAndPhotos()`, `orgDocuments()` and `eventPeople()` (the Organization page's
+מדיה and א.נשים sections above), `directDocuments()` (an Org's own Documents, read by
+`orgDocuments()`) and `docsFromEventsByRole()` (an Org's Event Documents grouped by role —
+currently unused by any template; all four return `[]` for any other template), and
 `primaryFileLink()` (the hero "open file" target, or the YouTube link for a video
 Document), and `cardData($resource, $showType = true)` (one card's columns; its `composed`
 key is the ComposeResourceTitle title, with the type dropped when `$showType` and a type

@@ -16,6 +16,7 @@
         setupLightbox();
         setupSearchFilters();
         setupSectionLoadMore();
+        setupRevealMore();
     });
 
     /* ------------------------------------------------------------------ *
@@ -373,6 +374,23 @@
                 .then(function () {
                     $btn.prop('disabled', false);
                 });
+        });
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Organization page: per-section "load more". Every card is already in
+     * the page; the button shows the next data-step hidden (.is-deferred)
+     * cards of its own section and goes away when none are left.
+     * ------------------------------------------------------------------ */
+    function setupRevealMore() {
+        $('.reveal-more-btn').on('click', function () {
+            var $btn = $(this);
+            var step = parseInt($btn.attr('data-step'), 10) || 8;
+            var $hidden = $btn.closest('.result-section').find('.archive-item.is-deferred');
+            $hidden.slice(0, step).removeClass('is-deferred');
+            if ($hidden.length <= step) {
+                $btn.closest('.load-more-container').hide();
+            }
         });
     }
 

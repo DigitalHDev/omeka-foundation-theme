@@ -86,8 +86,9 @@ graph TD
   authorship of it, and including them would list every venue named in a catalogue among
   that venue's own publications.
 
-  Read by `ItemRelations::directDocuments()`, which fills the "מדיה" section of
-  an Organization item page (§4), and by `HomeGraph::orgDescendantPool()` for the home
+  Read by `ItemRelations::directDocuments()`, which `orgDocuments()` merges with the
+  Org's Event-mediated Documents for the "מדיה" section of an Organization item page
+  (§4), and by `HomeGraph::orgDescendantPool()` for the home
   page's "פריטים נבחרים" section, there for Documents **and** Photographs. Not part of the
   canonical Organization second-degree config in `linked-resources.phtml`. There is no equivalent edge for a Person: a Person page's
   "מדיה" stays the Event-mediated list.
@@ -103,8 +104,9 @@ intermediate node between an Organization and a Document.
 | Org | Events | reverse via 13 **and** role props | `ItemRelations::events()` / `eventsByRole()` |
 | Person/Org | Docs + Photos | Events, then reverse via 13 | `ItemRelations::relatedByTemplate()`, `galleryTiles()` |
 | **Org** | its own Docs | reverse via `DIRECT_DOC_PROPS` (first degree, no Event) | `ItemRelations::directDocuments()` |
-| **Org** | Docs by role | `eventsByRole()`, then reverse via 13 per group | `ItemRelations::docsFromEventsByRole()` |
-| Org | People | Events, then forward via role props | `linked-resources.phtml` config 18 → "People in Events" |
+| **Org** | Docs by role | `eventsByRole()`, then reverse via 13 per group | `ItemRelations::docsFromEventsByRole()` (currently unused) |
+| **Org** | all its Docs (item page "מדיה") | `directDocuments()` ∪ (`events()`, then reverse via 13), each once | `ItemRelations::orgDocuments()` |
+| Org | People | Events (13 **and** role props), then forward via role props; People only | `ItemRelations::eventPeople()`; also `linked-resources.phtml` config 18 → "People in Events" |
 | Doc/Photo | Event / Org / Person | forward via 13, then Event's values | `HomeGraph::walkToType()` |
 | Org item set | Docs + Photos | per Org: reverse via `DIRECT_DOC_PROPS` (direct), **and** reverse via 13 + role props → Events → reverse 13 → Docs/Photos | `HomeGraph::orgDescendantPool()` |
 | Doc | Event's domain / type | forward via 13, then Event's `cidoc:P19i_was_made_for` / `dcterms:type` | `FacetedSearch` |

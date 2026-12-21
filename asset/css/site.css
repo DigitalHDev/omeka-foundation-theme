@@ -1482,12 +1482,15 @@ body.lightbox-open {
 }
 
 
-/* Search-results sections: 4 columns on desktop (the 1024px / 600px rules
-   below take over on smaller screens). */
+/* Search-results and Organization-page sections: 4 columns on desktop (the
+   1024px / 600px rules below take over on smaller screens). */
 @media (min-width: 1025px) {
   .search-sections.is-grid .archive-item { width: calc((100% - 72px) / 4); }
 }
 .section-count { font-weight: 400; }
+/* Organization page: cards past a section's first batch wait for its
+   load-more button (site.js, setupRevealMore()). */
+#results-container .archive-item.is-deferred { display: none; }
 
 /* ----------------------------------------
    RESPONSIVE

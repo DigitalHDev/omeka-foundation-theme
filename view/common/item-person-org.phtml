@@ -11,9 +11,7 @@ $this->htmlElement('body')->appendAttribute('class', 'item');
 
 $relations = $this->ItemRelations();
 
-// Perf probe: ?irdebug=N&probe=TOKEN (see helper/PerfProbe.php). Stages:
-//   1 = eventsByRole, 2 = events, 3 = documents, 4 = docGroups,
-//   5 = galleryTiles (5 = full run).
+// Perf probe: ?irdebug=N&probe=TOKEN (see helper/PerfProbe.php).
 $probe = $this->PerfProbe()->begin('irdebug');
 
 $templateId = $item->resourceTemplate() ? $item->resourceTemplate()->id() : null;
@@ -31,14 +29,22 @@ $heroImage = $item->thumbnailDisplayUrl('large');
 $heroIsPlaceholder = !$heroImage;
 $heroImage = $heroImage ?: $this->ResourcePlaceholder($item);
 
-// Expandable "show more" details drawer. Each entry renders only when present.
-// bibo:uri is not here: the hero shows it (common/item-hero-intro).
-$detailGroups = [
-    ['label' => 'שמות נוספים', 'term' => 'dcterms:alternative'],
-    ['label' => 'שם פרטי', 'term' => 'foaf:firstName'],
-    ['label' => 'שם משפחה', 'term' => 'foaf:family_name'],
-    ['label' => 'קישורים לזהות', 'term' => 'dcterms:isReferencedBy'],
-];
+$isOrganization = $templateId === OmekaTheme\Helper\ItemRelations::TPL_ORGANIZATION;
+
+// Expandable "show more" details drawer, after the hero's external links.
+// Each entry renders only when present. bibo:uri is not here: the hero shows
+// it (common/item-hero-intro). An Organization has no given/family name.
+$detailGroups = $isOrganization
+    ? [
+        ['label' => 'שמות נוספים', 'term' => 'dcterms:alternative'],
+        ['label' => 'קישורים לזהות', 'term' => 'dcterms:isReferencedBy'],
+    ]
+    : [
+        ['label' => 'שמות נוספים', 'term' => 'dcterms:alternative'],
+        ['label' => 'שם פרטי', 'term' => 'foaf:firstName'],
+        ['label' => 'שם משפחה', 'term' => 'foaf:family_name'],
+        ['label' => 'קישורים לזהות', 'term' => 'dcterms:isReferencedBy'],
+    ];
 $detailRows = [];
 foreach ($detailGroups as $group) {
     $values = $item->value($group['term'], ['all' => true]);
@@ -47,34 +53,51 @@ foreach ($detailGroups as $group) {
     }
 }
 
-// Related items: first-degree Events (grouped by the relationship/role under
-// which the person took part), then the publications.
+// Related items.
 //
-// "מדיה" means something different per template, deliberately (CLAUDE.md,
-// Relationships.md §4):
-//   Person (17)       — the second-degree Documents reached through their
-//                       Events. Unchanged behavior; there is no direct edge.
-//   Organization (18) — the Org's OWN Documents (first degree), with the
-//                       Event-mediated ones split out below into
-//                       "מדיה מארועים", grouped by the Org's role in each
-//                       Event. Persons never get that second section.
-$eventGroups = $relations->eventsByRole($item);
-$probe->stage(1, 'eventsByRole', count($eventGroups));
-$events = $relations->events($item); // flat list for documents + section visibility
+// Person (17): first-degree Events grouped by the role under which the
+// person took part, then "מדיה" — the second-degree Documents reached
+// through their Events (there is no direct edge; Relationships.md §4).
+//
+// Organization (18): three flat sections in the search-results style —
+// אירועים (events(): affiliation and role edges, by date), א.נשים (the People
+// credited on those Events, by name) and מדיה (the Org's own Documents and
+// its Events' Documents, each once, by date). Each shows $orgBatch cards and
+// a load-more button reveals the rest, $orgBatch at a time (site.js,
+// setupRevealMore()); every card is rendered on the server, as before.
+//
+// Perf probe stages: 1 = eventsByRole (Person) / eventPeople (Org),
+// 2 = events, 3 = documents, 4 = galleryTiles (4 = full run).
+$eventGroups = [];
+$people = [];
+if ($isOrganization) {
+    $people = $relations->eventPeople($item);
+    $probe->stage(1, 'eventPeople', count($people));
+} else {
+    $eventGroups = $relations->eventsByRole($item);
+    $probe->stage(1, 'eventsByRole', count($eventGroups));
+}
+$events = $relations->events($item);
 $probe->stage(2, 'events', count($events));
-$isOrganization = $templateId === OmekaTheme\Helper\ItemRelations::TPL_ORGANIZATION;
 $documents = $isOrganization
-    ? $relations->directDocuments($item)
+    ? $relations->orgDocuments($item)
     : $relations->relatedByTemplate($events, OmekaTheme\Helper\ItemRelations::TPL_DOCUMENT);
 $probe->stage(3, 'documents', count($documents));
-$docGroups = $isOrganization
-    ? $relations->docsFromEventsByRole($item, array_map(function ($document) {
-        return $document->id();
-    }, $documents))
-    : [];
-$probe->stage(4, 'docGroups', count($docGroups));
 $galleryTiles = $relations->galleryTiles($item);
-$probe->stage(5, 'galleryTiles', count($galleryTiles));
+$probe->stage(4, 'galleryTiles', count($galleryTiles));
+
+// Organization sections, in the content-type order. The batch matches the
+// search results' FacetedSearch::SECTION_BATCH (not referenced by class
+// name: see CLAUDE.md, Content type order).
+$orgBatch = 8;
+$typeLabels = $this->plugin('ResourceTypeLabel')->contentTypes();
+$orgSections = $isOrganization ? array_filter([
+    ['label' => $typeLabels[16]['label'], 'resources' => $events, 'namesOnly' => false],
+    ['label' => $typeLabels[17]['label'], 'resources' => $people, 'namesOnly' => true],
+    ['label' => $typeLabels[15]['label'], 'resources' => $documents, 'namesOnly' => false],
+], function ($section) {
+    return (bool) $section['resources'];
+}) : [];
 
 // Each named role group gets an anchor id on its subsection header. On a
 // Person the distinct role names are also the hero's types line, each jumping
@@ -133,7 +156,7 @@ $renderCard = function ($resource, $showType = true) use ($partial) {
     </div>
 </section>
 
-<?php if ($events || $documents || $docGroups || $galleryTiles): ?>
+<?php if ($events || $documents || $galleryTiles): ?>
 <section class="section-container" id="related-items">
     <div class="view-controls">
         <h3 class="related-title">פריטים קשורים</h3>
@@ -148,7 +171,31 @@ $renderCard = function ($resource, $showType = true) use ($partial) {
         </div>
     </div>
 
-    <div id="results-container" class="is-grid">
+    <div id="results-container" class="is-grid<?php echo $isOrganization ? ' search-sections' : ''; ?>">
+        <?php if ($isOrganization): ?>
+        <?php $first = true; foreach ($orgSections as $section): ?>
+        <?php if (!$first): ?><hr class="group-divider"><?php endif; $first = false; ?>
+        <?php $count = count($section['resources']); ?>
+        <div class="result-section">
+            <div class="result-group-header"><?php echo $escape($section['label']); ?> <span class="section-count">(<?php echo $count; ?>)</span></div>
+            <div class="group-content">
+                <?php foreach (array_values($section['resources']) as $i => $resource): ?>
+                <?php echo $partial('common/archive-item-card', [
+                    'resource' => $resource,
+                    'tagged' => true,
+                    'namesOnly' => $section['namesOnly'],
+                    'deferred' => $i >= $orgBatch,
+                ]); ?>
+                <?php endforeach; ?>
+            </div>
+            <?php if ($count > $orgBatch): ?>
+            <div class="load-more-container">
+                <button type="button" class="load-more-btn reveal-more-btn" data-step="<?php echo $orgBatch; ?>">טען עוד פריטים</button>
+            </div>
+            <?php endif; ?>
+        </div>
+        <?php endforeach; ?>
+        <?php else: ?>
         <?php if ($eventGroups): ?>
         <div class="result-section">
             <div class="result-group-header">אירועים</div>
@@ -177,26 +224,10 @@ $renderCard = function ($resource, $showType = true) use ($partial) {
             </div>
         </div>
         <?php endif; ?>
-
-        <?php if ($docGroups): ?>
-        <?php if ($events || $documents): ?><hr class="group-divider"><?php endif; ?>
-        <div class="result-section">
-            <div class="result-group-header">מדיה מארועים</div>
-            <?php foreach ($docGroups as $group): ?>
-            <div class="result-subgroup">
-                <?php if ($group['label'] !== ''): ?>
-                <h4 class="result-subgroup-header"><?php echo $escape($group['label']); ?></h4>
-                <?php endif; ?>
-                <div class="group-content">
-                    <?php foreach ($group['documents'] as $document) { $renderCard($document); } ?>
-                </div>
-            </div>
-            <?php endforeach; ?>
-        </div>
         <?php endif; ?>
 
         <?php if ($galleryTiles): ?>
-        <?php if ($events || $documents || $docGroups): ?><hr class="group-divider"><?php endif; ?>
+        <?php if ($events || $documents): ?><hr class="group-divider"><?php endif; ?>
         <div class="result-section installation-gallery-section">
             <div class="result-group-header">דפדוף</div>
             <div class="group-content gallery-content">
