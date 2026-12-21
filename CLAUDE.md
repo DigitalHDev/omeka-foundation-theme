@@ -177,9 +177,11 @@ Whenever content types are listed, or items are shown grouped by content type, t
 4. מדיה (Media / Documents, 15)
 
 `ResourceTypeLabel::TYPES` is the one copy of every type label, keyed by template id
-(`label`, `desc` — the search-panel description — and `browsable`), in this order. It also
-holds Photographs (20, `צילומים`), marked not browsable. People are `א.נשים` everywhere:
-the chrome, the search drawer, the item-page hero label and the parent-bar back-link.
+(`label`, `single` — the singular form, the item-page hero label — `desc` — the
+search-panel description — and `browsable`), in this order. It also holds Photographs
+(20, `צילומים` / `צילום`), marked not browsable. People are `א.נשים` everywhere, singular
+included: the chrome, the search drawer, the item-page hero label and the parent-bar
+back-link.
 
 To list the content types, iterate `$this->plugin('ResourceTypeLabel')->contentTypes()`
 (template id => entry, browsable types only, in order) rather than writing the four types
@@ -288,6 +290,24 @@ grid with a grid/list switcher: Person/Org get their related Events, Documents a
 installation photos, an Event gets the Documents and Photographs that reference it.
 **A Document/Photograph page has no results grid** — it ends after the details drawer.
 
+### Hero intro
+
+The top of every item hero is one shared partial, `view/common/item-hero-intro.phtml`
+(params `item`, and `roleAnchors` for a Person). In order, each line only when it has
+content:
+
+| Line | Content |
+|---|---|
+| `.hero-label` | `ResourceTypeLabel::single()`: ארגון / אירוע / א.נשים / מדיה (צילום) |
+| `.hero-title` | `displayTitle()` |
+| `.hero-dates` | Event: `dcterms:date`. Person: `ceramic:birthDate - ceramic:deathDate`; birth alone `נ׳ <birth>`, death alone `נפ׳ <death>`. Orgs and media: none |
+| `.hero-anchors` | joined by ` / `. Org and media: `dcterms:type`. Event: `dcterms:type` then `cidoc:P19i_was_made_for`. Person: their role names, each linking to its `#event-group-N` subsection |
+| `.hero-description` | `dcterms:description` |
+| `.hero-external-links` | `bibo:uri`, headed קישורים חיצוניים |
+
+`bibo:uri` is therefore not in any details drawer. The parent bar (child pages) sits
+above the partial; the creators cloud and the details drawer follow it, per template.
+
 ### Thumbnail titles and the shared card
 
 Every thumbnail on the site that is **not a hero image** is labelled with the
@@ -337,8 +357,8 @@ inside it are links.
 (`ResourceTypeLabel::TYPES`, the same list as **Content type order** above):
 Documents (15) `מדיה`, Events (16) `אירועים`, People (17) `א.נשים`,
 Organizations (18) `ארגונים`, Photographs (20) `צילומים`; anything else is `null`.
-All three item-show partials print it as the `.hero-label`. Do not hard-code one of these
-strings at a call site.
+The item-show hero label is the singular form, `single()` (see **Hero intro**). Do not
+hard-code one of these strings at a call site.
 
 The `.item-parent-bar` back-link text is built by **`ItemRelations::parentLinkTitle()`**,
 which takes whatever `parentResource()` returned and composes it by template. The

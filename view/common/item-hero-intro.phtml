@@ -1,0 +1,108 @@
+<?php
+/**
+ * The shared top of every item-show hero (item-person-org, item-event,
+ * item-document), in this order; each line renders only when it has content:
+ *
+ *   label        the singular type (ResourceTypeLabel::single()): ארגון,
+ *                אירוע, א.נשים, מדיה (צילום for a Photograph)
+ *   title        displayTitle()
+ *   dates        Event: dcterms:date. Person: ceramic:birthDate, and with a
+ *                ceramic:deathDate "birth - death"; birth alone is "נ׳ birth".
+ *                Organizations and media: none.
+ *   types        joined by " / ". Organization and media: dcterms:type.
+ *                Event: dcterms:type, then cidoc:P19i_was_made_for (domain).
+ *                Person: the roles the page's Events credit them under, each
+ *                linking to its section ($roleAnchors).
+ *   description  dcterms:description
+ *   links        bibo:uri, under the heading קישורים חיצוניים
+ *
+ * What follows (creators cloud, details drawer, results) is per template.
+ *
+ * Params:
+ *   item         ItemRepresentation
+ *   roleAnchors  People only: [['label' => role, 'href' => '#event-group-N'], …]
+ *
+ * @var \Omeka\Api\Representation\ItemRepresentation $item
+ */
+$escape = $this->plugin('escapeHtml');
+$roleAnchors = isset($roleAnchors) ? $roleAnchors : [];
+$templateId = $item->resourceTemplate() ? $item->resourceTemplate()->id() : null;
+
+// Distinct, non-empty string values of one or more properties, in order.
+$strings = function (array $terms) use ($item) {
+    $out = [];
+    foreach ($terms as $term) {
+        foreach ((array) $item->value($term, ['all' => true]) as $value) {
+            $text = trim((string) $value);
+            if ($text !== '' && !in_array($text, $out, true)) {
+                $out[] = $text;
+            }
+        }
+    }
+    return $out;
+};
+
+$dates = '';
+if ($templateId === 16) {
+    $dates = trim((string) $item->value('dcterms:date'));
+} elseif ($templateId === 17) {
+    $birth = trim((string) $item->value('ceramic:birthDate'));
+    $death = trim((string) $item->value('ceramic:deathDate'));
+    if ($birth !== '' && $death !== '') {
+        $dates = $birth . ' - ' . $death;
+    } elseif ($birth !== '') {
+        $dates = 'נ׳ ' . $birth;
+    } elseif ($death !== '') {
+        $dates = 'נפ׳ ' . $death;
+    }
+}
+
+// Each type: ['label' => text, 'href' => anchor or null].
+$types = [];
+if ($templateId === 17) {
+    $types = $roleAnchors;
+} else {
+    $terms = $templateId === 16
+        ? ['dcterms:type', 'cidoc:P19i_was_made_for']
+        : ['dcterms:type'];
+    foreach ($strings($terms) as $text) {
+        $types[] = ['label' => $text, 'href' => null];
+    }
+}
+
+$description = $item->value('dcterms:description');
+$externalLinks = $item->value('bibo:uri', ['all' => true]);
+$label = $this->plugin('ResourceTypeLabel')->single($item);
+?>
+<?php if ($label): ?>
+<p class="hero-label"><?php echo $escape($label); ?></p>
+<?php endif; ?>
+<h1 class="hero-title"><?php echo $escape($item->displayTitle()); ?></h1>
+<?php if ($dates !== ''): ?>
+<p class="hero-dates"><?php echo $escape($dates); ?></p>
+<?php endif; ?>
+<?php if ($types): ?>
+<p class="hero-anchors">
+    <?php foreach ($types as $i => $type): ?>
+    <?php if ($i > 0): ?><span class="hero-anchor-sep">/</span><?php endif; ?>
+    <?php if ($type['href']): ?>
+    <a href="<?php echo $escape($type['href']); ?>" class="hero-anchor-link"><?php echo $escape($type['label']); ?></a>
+    <?php else: ?>
+    <span class="hero-anchor-static-item"><?php echo $escape($type['label']); ?></span>
+    <?php endif; ?>
+    <?php endforeach; ?>
+</p>
+<?php endif; ?>
+<?php if ($description): ?>
+<div class="hero-description">
+    <p><?php echo $escape((string) $description); ?></p>
+</div>
+<?php endif; ?>
+<?php if ($externalLinks): ?>
+<div class="hero-external-links">
+    <p class="hero-section-label">קישורים חיצוניים</p>
+    <div class="external-links">
+        <?php foreach ($externalLinks as $value) { echo $value->asHtml(); } ?>
+    </div>
+</div>
+<?php endif; ?>

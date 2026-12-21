@@ -30,12 +30,10 @@ $this->placeholder('documentTitle')->set(
 $heroImage = $item->thumbnailDisplayUrl('large');
 $heroIsPlaceholder = !$heroImage;
 $heroImage = $heroImage ?: $this->ResourcePlaceholder($item);
-$description = $item->value('dcterms:description');
-$birthDate = $item->value('ceramic:birthDate');
 
 // Expandable "show more" details drawer. Each entry renders only when present.
+// bibo:uri is not here: the hero shows it (common/item-hero-intro).
 $detailGroups = [
-    ['label' => 'קישורים חיצוניים', 'term' => 'bibo:uri'],
     ['label' => 'שמות נוספים', 'term' => 'dcterms:alternative'],
     ['label' => 'שם פרטי', 'term' => 'foaf:firstName'],
     ['label' => 'שם משפחה', 'term' => 'foaf:family_name'],
@@ -78,18 +76,15 @@ $probe->stage(4, 'docGroups', count($docGroups));
 $galleryTiles = $relations->galleryTiles($item);
 $probe->stage(5, 'galleryTiles', count($galleryTiles));
 
-// Hero anchor links = the distinct relationship names (translated) the person
-// fills, each jumping to that group's own subsection rather than to the top of
-// the related-items section. On an Organization the leading unlabeled
-// (affiliation) group has no name of its own, so it gets a "ראשי" link to the
-// section top — only when there are named groups to distinguish it from.
+// Each named role group gets an anchor id on its subsection header. On a
+// Person the distinct role names are also the hero's types line, each jumping
+// to that group's subsection. An Organization's hero lists its own
+// dcterms:type instead (common/item-hero-intro).
 $anchors = [];
 $groupAnchorIds = [];
 $seenLabels = [];
-$hasUnlabeledGroup = false;
 foreach ($eventGroups as $index => $group) {
     if ($group['label'] === '') {
-        $hasUnlabeledGroup = true;
         continue;
     }
     if (isset($seenLabels[$group['label']])) {
@@ -98,9 +93,6 @@ foreach ($eventGroups as $index => $group) {
     $seenLabels[$group['label']] = true;
     $groupAnchorIds[$index] = 'event-group-' . $index;
     $anchors[] = ['label' => $group['label'], 'href' => '#event-group-' . $index];
-}
-if ($isOrganization && $hasUnlabeledGroup && $anchors) {
-    array_unshift($anchors, ['label' => 'ראשי', 'href' => '#related-items']);
 }
 
 $partial = $this->plugin('partial');
@@ -120,25 +112,10 @@ $renderCard = function ($resource, $showType = true) use ($partial) {
     </div>
 
     <div class="hero-text">
-        <p class="hero-label"><?php echo $escape($typeLabel); ?></p>
-        <h1 class="hero-title"><?php echo $escape($item->displayTitle()); ?></h1>
-        <?php if ($birthDate): ?>
-        <p class="hero-dates">נ׳ <?php echo $escape((string) $birthDate); ?></p>
-        <?php endif; ?>
-        <?php if ($anchors): ?>
-        <p class="hero-anchors">
-            <?php $first = true; foreach ($anchors as $anchor): ?>
-            <?php if (!$first): ?><span class="hero-anchor-sep">/</span><?php endif; ?>
-            <a href="<?php echo $escape($anchor['href']); ?>" class="hero-anchor-link"><?php echo $escape($anchor['label']); ?></a>
-            <?php $first = false; endforeach; ?>
-        </p>
-        <?php endif; ?>
-
-        <?php if ($description): ?>
-        <div class="hero-description">
-            <p><?php echo $escape((string) $description); ?></p>
-        </div>
-        <?php endif; ?>
+        <?php echo $partial('common/item-hero-intro', [
+            'item' => $item,
+            'roleAnchors' => $isOrganization ? [] : $anchors,
+        ]); ?>
 
         <?php if ($detailRows): ?>
         <div id="item-details-drawer" class="details-closed">

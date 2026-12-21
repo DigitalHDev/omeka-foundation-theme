@@ -37,19 +37,6 @@ $heroImage = $item->thumbnailDisplayUrl('large');
 $heroIsPlaceholder = !$heroImage;
 $heroImage = $heroImage ?: $this->ResourcePlaceholder($item);
 $fileLink = $relations->primaryFileLink($item);
-$description = $item->value('dcterms:description');
-$date = $item->value('dcterms:date');
-
-// Static hero chips: what kind of thing this is, and the domain it belongs to.
-$chips = [];
-foreach (['dcterms:type', 'cidoc:P19i_was_made_for'] as $term) {
-    foreach ((array) $item->value($term, ['all' => true]) as $value) {
-        $chip = trim((string) $value);
-        if ($chip !== '' && !in_array($chip, $chips, true)) {
-            $chips[] = $chip;
-        }
-    }
-}
 
 $parent = $relations->parentResource($item);
 // Back-link text: names the page it leads to - an Event by its type, title,
@@ -61,7 +48,7 @@ $creatorGroups = $relations->creatorGroups($item);
 $probe->stage(2, 'creatorGroups', count($creatorGroups));
 
 // Expandable "show more" details drawer. Each entry renders only when present.
-// bibo:uri is handled separately so it can use the .external-links treatment.
+// bibo:uri is not here: the hero shows it (common/item-hero-intro).
 $detailGroups = $isPhotograph
     ? [
         ['label' => 'יוצר/ת', 'term' => 'ceramic:creator'],
@@ -88,8 +75,7 @@ foreach ($detailGroups as $group) {
         $detailRows[] = ['label' => $group['label'], 'values' => $values];
     }
 }
-$externalLinks = $item->value('bibo:uri', ['all' => true]);
-$hasDetails = $detailRows || $externalLinks;
+$hasDetails = (bool) $detailRows;
 ?>
 
 <section class="section-container item-hero-grid condensed">
@@ -118,23 +104,7 @@ $hasDetails = $detailRows || $externalLinks;
             </a>
         </div>
         <?php endif; ?>
-        <p class="hero-label"><?php echo $escape($typeLabel); ?></p>
-        <h1 class="hero-title"><?php echo $escape($item->displayTitle()); ?></h1>
-        <?php if ($date): ?>
-        <p class="hero-dates"><?php echo $escape((string) $date); ?></p>
-        <?php endif; ?>
-        <?php if ($chips): ?>
-        <p class="hero-anchors hero-anchors-static" aria-label="סוג פריט">
-            <?php foreach ($chips as $chip): ?>
-            <span class="hero-anchor-static-item"><?php echo $escape($chip); ?></span>
-            <?php endforeach; ?>
-        </p>
-        <?php endif; ?>
-        <?php if ($description): ?>
-        <div class="hero-description">
-            <p><?php echo $escape((string) $description); ?></p>
-        </div>
-        <?php endif; ?>
+        <?php echo $this->partial('common/item-hero-intro', ['item' => $item]); ?>
 
         <?php foreach ($creatorGroups as $group): ?>
         <div class="creators-sidebar-wrap">
@@ -151,11 +121,6 @@ $hasDetails = $detailRows || $externalLinks;
 
         <?php if ($hasDetails): ?>
         <div id="item-details-drawer" class="details-closed">
-            <?php if ($externalLinks): ?>
-            <div class="external-links">
-                <?php foreach ($externalLinks as $value) { echo $value->asHtml(); } ?>
-            </div>
-            <?php endif; ?>
             <?php foreach ($detailRows as $row): ?>
             <p class="item-type-grid"><?php echo $escape($row['label']); ?></p>
             <?php foreach ($row['values'] as $value): ?>

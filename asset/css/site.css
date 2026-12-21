@@ -31,6 +31,11 @@
   --type-label: 18px;
   --type-label-desc: 16px;
   --type-hero-caption: 14px;
+
+  /* Item page hero (CDB-4 design) */
+  --type-page-title: 40px;
+  --type-body: 18px;
+  --type-caption: 16px;
 }
 * { box-sizing: border-box; }
 
@@ -1253,15 +1258,15 @@ body.lightbox-open {
   max-width: 100%;
 }
 .hero-text { text-align: right; }
-.hero-label { font-family: var(--font-narkiss); font-size: 13px; letter-spacing: 0.04em; color: var(--oxide-red); margin-bottom: 10px; }
-.hero-title {  font-size: var(--type-title-md); line-height: 1.12; margin: 10px 0; }
-.item .hero-title { font-size: var(--type-title-lg); }
-.hero-dates { font-family: var(--font-frank); font-size: 18px; opacity: 0.6; margin-bottom: 30px; }
-.hero-description { font-family: var(--font-frank); font-size: var(--type-body-lg); line-height: 1.62; margin: 30px 0; max-width: 60ch; }
+.hero-label { font-family: var(--font-narkiss); font-size: var(--type-label); font-weight: 700; line-height: 1.3; color: var(--oxide-red); margin: 0 0 8px; }
+.hero-title, .item .hero-title { font-size: var(--type-page-title); font-weight: 700; line-height: 1.15; margin: 0 0 12px; }
+.hero-dates { font-family: var(--font-frank); font-size: var(--type-caption); line-height: 1.3; opacity: 0.6; margin: 0 0 6px; }
+.hero-description { font-family: var(--font-frank); font-size: var(--type-body); line-height: 1.6; margin: 0 0 32px; max-width: 60ch; }
 .hero-anchors {
-  margin: 0 0 22px;
+  margin: 0 0 32px;
   font-family: var(--font-narkiss);
-  font-size: 0.98rem;
+  font-size: var(--type-caption);
+  line-height: 1.3;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1286,13 +1291,13 @@ body.lightbox-open {
   opacity: 0.45;
 }
 .hero-anchors-static {
-  margin: 0 0 18px;
+  margin: 0 0 32px;
 }
 .hero-anchor-static-item {
   display: inline-flex;
   align-items: center;
   font-family: var(--font-narkiss);
-  font-size: 0.98rem;
+  font-size: var(--type-caption);
   font-weight: 430;
   color: var(--basalt);
   letter-spacing: 0.01em;
@@ -1309,6 +1314,7 @@ body.lightbox-open {
   border: 1px solid var(--basalt);
   padding: 10px 20px;
   font-family: var(--font-narkiss);
+  font-size: var(--type-caption);
   cursor: pointer;
 }
 .details-toggle-btn:hover { background: #efefef; color: var(--basalt); border-color: #8f8d88; }
@@ -1319,7 +1325,30 @@ body.lightbox-open {
   color: var(--basalt);
   text-decoration: underline;
   margin-bottom: 10px;
-  font-size: 16px;
+  font-size: var(--type-caption);
+}
+
+/* bibo:uri in the hero (common/item-hero-intro), under its own heading. The
+   heading and the details-drawer labels share the design's label style. */
+.hero-external-links { margin: 0 0 32px; }
+.hero-section-label,
+#item-details-drawer .item-type-grid {
+  display: block;
+  margin: 22px 0 6px;
+  font-family: var(--font-narkiss);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--oxide-red);
+}
+.hero-section-label,
+#item-details-drawer .item-type-grid:first-child { margin-top: 0; }
+#item-details-drawer .item-name {
+  display: block;
+  margin: 0 0 4px;
+  font-size: var(--type-caption);
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 /* ----------------------------------------
@@ -1515,6 +1544,7 @@ body.lightbox-open {
   #search-panel .close-btn { left: 1.5rem; }
 }
 @media (max-width: 768px) {
+  :root { --type-page-title: 32px; }
   .top-menu nav { gap: 28px; }
   .utility-bar { padding-top: 14px; padding-bottom: 13px; }
   .logo img { max-height: 48px; }
@@ -1526,6 +1556,8 @@ body.lightbox-open {
   .footer-nav-groups { column-gap: 56px; }
 }
 @media (max-width: 480px) {
+  :root { --type-page-title: 28px; }
+  .hero-description { font-size: 17px; }
   .top-menu nav { gap: 20px; }
   .logo img { max-height: 40px; }
   .utility-bar .ph-light { font-size: 2rem; }

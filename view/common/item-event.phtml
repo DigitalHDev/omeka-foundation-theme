@@ -31,19 +31,6 @@ $probe = $this->PerfProbe()->begin('irdebug');
 $heroImage = $relations->eventThumbnail($item, 'large');
 $heroIsPlaceholder = !$heroImage;
 $heroImage = $heroImage ?: $this->ResourcePlaceholder($item);
-$description = $item->value('dcterms:description');
-$date = $item->value('dcterms:date');
-
-// Static hero chips: the kind of event, and the domain it was made for.
-$chips = [];
-foreach (['dcterms:type', 'cidoc:P19i_was_made_for'] as $term) {
-    foreach ((array) $item->value($term, ['all' => true]) as $value) {
-        $chip = trim((string) $value);
-        if ($chip !== '' && !in_array($chip, $chips, true)) {
-            $chips[] = $chip;
-        }
-    }
-}
 
 $parent = $relations->parentResource($item);
 // Back-link text: names the page it leads to - an Event by its type, title,
@@ -57,7 +44,8 @@ $related = $relations->relatedDocsAndPhotos([$item]);
 $probe->stage(3, 'relatedDocsAndPhotos', count($related));
 
 // Expandable "show more" details drawer. The creator-role properties are
-// deliberately absent — they are already rendered as the creators cloud.
+// deliberately absent — they are already rendered as the creators cloud — and
+// so is bibo:uri, which the hero shows (common/item-hero-intro).
 $detailGroups = [
     ['label' => 'ארגונים מוזכרים', 'term' => 'ceramic:mentionedOrganization'],
     ['label' => 'א/נשים מוזכרים', 'term' => 'ceramic:mentionedPerson'],
@@ -69,8 +57,7 @@ foreach ($detailGroups as $group) {
         $detailRows[] = ['label' => $group['label'], 'values' => $values];
     }
 }
-$externalLinks = $item->value('bibo:uri', ['all' => true]);
-$hasDetails = $detailRows || $externalLinks;
+$hasDetails = (bool) $detailRows;
 
 $partial = $this->plugin('partial');
 $renderCard = function ($resource) use ($partial) {
@@ -94,23 +81,7 @@ $renderCard = function ($resource) use ($partial) {
             </a>
         </div>
         <?php endif; ?>
-        <p class="hero-label"><?php echo $escape($this->ResourceTypeLabel($item)); ?></p>
-        <h1 class="hero-title"><?php echo $escape($item->displayTitle()); ?></h1>
-        <?php if ($date): ?>
-        <p class="hero-dates"><?php echo $escape((string) $date); ?></p>
-        <?php endif; ?>
-        <?php if ($chips): ?>
-        <p class="hero-anchors hero-anchors-static" aria-label="סוג אירוע">
-            <?php foreach ($chips as $chip): ?>
-            <span class="hero-anchor-static-item"><?php echo $escape($chip); ?></span>
-            <?php endforeach; ?>
-        </p>
-        <?php endif; ?>
-        <?php if ($description): ?>
-        <div class="hero-description">
-            <p><?php echo $escape((string) $description); ?></p>
-        </div>
-        <?php endif; ?>
+        <?php echo $this->partial('common/item-hero-intro', ['item' => $item]); ?>
 
         <?php foreach ($creatorGroups as $group): ?>
         <div class="creators-sidebar-wrap">
@@ -127,11 +98,6 @@ $renderCard = function ($resource) use ($partial) {
 
         <?php if ($hasDetails): ?>
         <div id="item-details-drawer" class="details-closed">
-            <?php if ($externalLinks): ?>
-            <div class="external-links">
-                <?php foreach ($externalLinks as $value) { echo $value->asHtml(); } ?>
-            </div>
-            <?php endif; ?>
             <?php foreach ($detailRows as $row): ?>
             <p class="item-type-grid"><?php echo $escape($row['label']); ?></p>
             <?php foreach ($row['values'] as $value): ?>
