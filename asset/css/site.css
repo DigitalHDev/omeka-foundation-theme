@@ -959,7 +959,9 @@ body:not(.item) #results-container.is-grid {
 }
 #results-container .is-event-card .item-name-linked a:hover,
 #results-container .is-event-card .participants-col a:hover { color: var(--oxide-red); }
-.is-list .archive-item.is-event-card .item-link { grid-template-columns: 90px 3fr 100px 2fr; }
+/* Thumbnail column as wide as the thumbnail; of the rest, title 45%, year 10%,
+   participants 45%. */
+.is-list .archive-item.is-event-card .item-link { grid-template-columns: auto 45fr 10fr 45fr; }
 
 /* ----------------------------------------
    GROUPED RESULTS HEADERS
