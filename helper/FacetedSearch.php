@@ -391,23 +391,22 @@ class FacetedSearch extends AbstractHelper
      *
      * Within that, by the title the cards display, without the type tag:
      * ComposeResourceTitle::sortKeys() supplies the text withoutType() starts
-     * with, so the composed-title rules stay in that helper. Hebrew titles come
-     * before all others; keys compare case-insensitively by code point,
-     * ignoring leading punctuation (quotes, brackets); untitled resources go
-     * last, ties by id.
+     * with, so the composed-title rules stay in that helper, and
+     * ComposeResourceTitle::nameSortKey() the comparison: Hebrew titles before
+     * all others, case-insensitive by code point, leading punctuation ignored,
+     * untitled last; ties by id.
      *
      * @param int[] $ids
      * @return int[]
      */
     protected function sortSection(int $tpl, array $ids): array
     {
-        $keys = $this->getView()->plugin('ComposeResourceTitle')->sortKeys($ids, $tpl);
+        $compose = $this->getView()->plugin('ComposeResourceTitle');
+        $keys = $compose->sortKeys($ids, $tpl);
         $years = ($tpl === self::TPL_EVENT || $tpl === self::TPL_DOCUMENT) ? $this->sortYears($tpl, $ids) : null;
         $rows = [];
         foreach ($ids as $id) {
-            $key = preg_replace('/^[^\p{L}\p{N}]+/u', '', (string) ($keys[$id] ?? ''));
-            $key = mb_strtolower($key, 'UTF-8');
-            $group = $key === '' ? 2 : (preg_match('/^\p{Hebrew}/u', $key) ? 0 : 1);
+            [$group, $key] = $compose->nameSortKey($keys[$id] ?? '');
             $year = $years === null ? 0 : ($years[$id] ?? PHP_INT_MAX);
             $rows[] = [$year, $group, $key, $id];
         }

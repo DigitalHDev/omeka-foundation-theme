@@ -247,11 +247,12 @@ class ComposeResourceTitle extends AbstractHelper
      * resource has no such form (anything but an Event). Shown on a
      * search-results card instead of tagged() / taggedName(), in both views.
      *
-     * Event (16): the type tag, then "<title>, <year>, <creators>": the title
-     * links to the Event, each creator to their own page. Creators are the
-     * Agents under ceramic:creator (501), the participant rule eventParts()
-     * uses, in stored order, separated by a space; the spaces inside a name
-     * are no-break spaces so a name never wraps. The year is the first four
+     * Event (16): the type tag, then "<title>, <year>, <participants>": the
+     * title links to the Event, each participant to their own page.
+     * Participants are every Agent ItemRelations::creatorGroups() returns, all
+     * role properties merged into one list without role labels, each Agent
+     * once, sorted by name (nameSortKey()), separated by a space; the spaces
+     * inside a name are no-break spaces so a name never wraps. The year is the first four
      * digits of dcterms:date (the raw value when it has none). Empty parts
      * are dropped with their comma.
      *
@@ -268,12 +269,21 @@ class ComposeResourceTitle extends AbstractHelper
         };
         $date = $this->literal($resource, 'dcterms:date');
         $year = preg_match('/\d{4}/', $date, $m) ? $m[0] : $date;
-        $names = [];
-        foreach ($this->resourceValues($resource, 'ceramic:creator') as $agent) {
-            $name = trim((string) $agent->displayTitle());
-            if ($name !== '') {
-                $names[] = $link($agent, str_replace(' ', '&nbsp;', $escape($name)));
+        $agents = [];
+        foreach ($this->getView()->ItemRelations()->creatorGroups($resource) as $group) {
+            foreach ($group['agents'] as $agent) {
+                $name = trim((string) $agent->displayTitle());
+                if ($name !== '') {
+                    $agents[$agent->id()] = array_merge($this->nameSortKey($name), [$agent->id(), $agent, $name]);
+                }
             }
+        }
+        usort($agents, function ($a, $b) {
+            return [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]];
+        });
+        $names = [];
+        foreach ($agents as $row) {
+            $names[] = $link($row[3], str_replace(' ', '&nbsp;', $escape($row[4])));
         }
         $parts = [$link($resource, $escape($resource->displayTitle()))];
         if ($year !== '') {
@@ -283,6 +293,24 @@ class ComposeResourceTitle extends AbstractHelper
             $parts[] = implode(' ', $names);
         }
         return $this->typeTag($resource) . implode(', ', $parts);
+    }
+
+    /**
+     * The key a title or name sorts by, as [group, key]: leading punctuation
+     * (quotes, brackets) dropped and lower-cased; group 0 when it starts with
+     * a Hebrew letter, 1 for anything else, 2 when nothing is left. Compare
+     * the pairs with <=>: Hebrew first, then the rest by code point, empty
+     * last. The one copy of the rule, used by FacetedSearch::sortSection()
+     * and linkedTitle().
+     *
+     * @return array [int $group, string $key]
+     */
+    public function nameSortKey($text)
+    {
+        $key = preg_replace('/^[^\p{L}\p{N}]+/u', '', (string) $text);
+        $key = mb_strtolower($key, 'UTF-8');
+        $group = $key === '' ? 2 : (preg_match('/^\p{Hebrew}/u', $key) ? 0 : 1);
+        return [$group, $key];
     }
 
     /**
