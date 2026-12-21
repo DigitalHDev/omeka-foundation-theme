@@ -17,11 +17,13 @@
  * dropped because the tag already names the type. The search-results sections
  * use this.
  *
- * A tagged card whose resource has a linked title
- * (ComposeResourceTitle::linkedTitle() - Events) shows that one title in both
- * views. Its parts are links, and links cannot nest, so the card is then not
- * one link: .item-link becomes a <div>, and only the image links to the
- * resource (.item-visual-link).
+ * A tagged Event card (.is-event-card) has the same title in both views, the
+ * type tag before the plain title, the title a link
+ * (ComposeResourceTitle::taggedLink()). List view adds two columns: the year
+ * and the participants (ItemRelations::participantLinks()), each name a link.
+ * Links cannot nest, so the card is then not one link: .item-link becomes a
+ * <div>, and only the image and the title link to the Event
+ * (.item-visual-link).
  *
  * @var bool $showType  Render the type chip above the title. Default true.
  * @var bool $tagged    Type-tagged titles, no chip. Default false.
@@ -35,42 +37,44 @@ $tagged = isset($tagged) ? (bool) $tagged : false;
 $showType = $tagged ? false : (isset($showType) ? $showType : true);
 $namesOnly = isset($namesOnly) ? (bool) $namesOnly : false;
 
-$card = $this->ItemRelations()->cardData($resource, $showType);
+$relations = $this->ItemRelations();
+$card = $relations->cardData($resource, $showType);
 $thumb = $card['thumb'];
-$linked = $tagged ? $compose->linkedTitle($resource) : null;
+$template = $resource->resourceTemplate();
+$eventCard = $tagged && $template && $template->id() === $relations::TPL_EVENT;
 
-$classes = 'archive-item' . ($namesOnly ? ' names-only' : '') . ($linked !== null ? ' has-linked-title' : '');
+$classes = 'archive-item' . ($namesOnly ? ' names-only' : '') . ($eventCard ? ' is-event-card' : '');
 $visual = '<div class="item-visual' . ($card['isPlaceholder'] ? ' is-placeholder' : '') . '">'
     . ($thumb ? '<img src="' . $escape($thumb) . '" alt="">' : '')
     . '</div>';
 ?>
 <div class="<?php echo $classes; ?>">
-    <?php if ($linked !== null): ?>
+    <?php if ($eventCard): ?>
     <div class="item-link">
         <a href="<?php echo $escape($card['url']); ?>" class="item-visual-link"><?php echo $visual; ?></a>
+        <div class="item-metadata">
+            <div class="meta-col title-col">
+                <h4 class="item-name item-name-linked"><?php echo $compose->taggedLink($resource); ?></h4>
+            </div>
+            <div class="meta-col date-col"><?php echo $escape($card['year']); ?></div>
+            <div class="meta-col participants-col"><?php echo $relations->participantLinks($resource); ?></div>
+        </div>
+    </div>
     <?php else: ?>
     <a href="<?php echo $escape($card['url']); ?>" class="item-link">
         <?php echo $visual; ?>
-    <?php endif; ?>
         <div class="item-metadata">
             <div class="meta-col title-col">
                 <?php if ($card['showType']): ?><p class="item-type-grid"><?php echo $escape($card['type']); ?></p><?php endif; ?>
-                <?php if ($linked !== null): ?>
-                <h4 class="item-name item-name-linked"><?php echo $linked; ?></h4>
-                <?php else: ?>
                 <h4 class="item-name">
                     <span class="item-name-composed"><?php echo $tagged ? $compose->tagged($resource) : $escape($card['composed']); ?></span>
                     <span class="item-name-plain"><?php echo ($tagged && !$namesOnly) ? $compose->taggedName($resource) : $escape($card['name']); ?></span>
                 </h4>
-                <?php endif; ?>
             </div>
             <div class="meta-col artist-col"><?php echo $escape($card['artist']); ?></div>
             <div class="meta-col date-col"><?php echo $escape($card['date']); ?></div>
             <div class="meta-col medium-col"><?php echo $escape($card['medium']); ?></div>
         </div>
-    <?php if ($linked !== null): ?>
-    </div>
-    <?php else: ?>
     </a>
     <?php endif; ?>
 </div>

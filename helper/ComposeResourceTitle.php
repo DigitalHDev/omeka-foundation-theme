@@ -243,56 +243,18 @@ class ComposeResourceTitle extends AbstractHelper
     }
 
     /**
-     * A title whose parts are links, as escaped HTML, or null when the
-     * resource has no such form (anything but an Event). Shown on a
-     * search-results card instead of tagged() / taggedName(), in both views.
+     * The type tag in front of the plain display title, with the title (not
+     * the tag) a link to the resource, as escaped HTML. The title of an Event
+     * card in the search results, in both views: that card holds other links
+     * (its participants column), so the card itself cannot be one link.
      *
-     * Event (16): the type tag, then "<title>, <year>, <participants>": the
-     * title links to the Event, each participant to their own page.
-     * Participants are every Agent ItemRelations::creatorGroups() returns, all
-     * role properties merged into one list without role labels, each Agent
-     * once, sorted by name (nameSortKey()), separated by a space; the spaces
-     * inside a name are no-break spaces so a name never wraps. The year is the first four
-     * digits of dcterms:date (the raw value when it has none). Empty parts
-     * are dropped with their comma.
-     *
-     * @return string|null HTML
+     * @return string HTML
      */
-    public function linkedTitle(AbstractResourceEntityRepresentation $resource)
+    public function taggedLink(AbstractResourceEntityRepresentation $resource)
     {
-        if ($this->templateId($resource) !== self::TPL_EVENT) {
-            return null;
-        }
         $escape = $this->getView()->plugin('escapeHtml');
-        $link = function (AbstractResourceEntityRepresentation $target, $text) use ($escape) {
-            return '<a href="' . $escape($target->url()) . '">' . $text . '</a>';
-        };
-        $date = $this->literal($resource, 'dcterms:date');
-        $year = preg_match('/\d{4}/', $date, $m) ? $m[0] : $date;
-        $agents = [];
-        foreach ($this->getView()->ItemRelations()->creatorGroups($resource) as $group) {
-            foreach ($group['agents'] as $agent) {
-                $name = trim((string) $agent->displayTitle());
-                if ($name !== '') {
-                    $agents[$agent->id()] = array_merge($this->nameSortKey($name), [$agent->id(), $agent, $name]);
-                }
-            }
-        }
-        usort($agents, function ($a, $b) {
-            return [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]];
-        });
-        $names = [];
-        foreach ($agents as $row) {
-            $names[] = $link($row[3], str_replace(' ', '&nbsp;', $escape($row[4])));
-        }
-        $parts = [$link($resource, $escape($resource->displayTitle()))];
-        if ($year !== '') {
-            $parts[] = $escape($year);
-        }
-        if ($names) {
-            $parts[] = implode(' ', $names);
-        }
-        return $this->typeTag($resource) . implode(', ', $parts);
+        return $this->typeTag($resource)
+            . '<a href="' . $escape($resource->url()) . '">' . $escape($resource->displayTitle()) . '</a>';
     }
 
     /**
@@ -301,7 +263,7 @@ class ComposeResourceTitle extends AbstractHelper
      * a Hebrew letter, 1 for anything else, 2 when nothing is left. Compare
      * the pairs with <=>: Hebrew first, then the rest by code point, empty
      * last. The one copy of the rule, used by FacetedSearch::sortSection()
-     * and linkedTitle().
+     * and ItemRelations::participantLinks().
      *
      * @return array [int $group, string $key]
      */
@@ -317,7 +279,7 @@ class ComposeResourceTitle extends AbstractHelper
      * typeName() in an orange `<span class="type-tag">` followed by two spaces
      * (a no-break space, then a space, so they do not collapse), or '' when the
      * resource has no type name. The one copy of the tag, for tagged(),
-     * taggedName() and linkedTitle().
+     * taggedName() and taggedLink().
      *
      * @return string HTML
      */

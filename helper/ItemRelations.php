@@ -472,6 +472,41 @@ class ItemRelations extends AbstractHelper
     }
 
     /**
+     * Everyone credited on an Event, as escaped HTML: every Agent
+     * creatorGroups() returns, all role properties merged into one list with
+     * no role labels, each Agent once, sorted by name
+     * (ComposeResourceTitle::nameSortKey(): Hebrew first). Each name links to
+     * the Agent's page; names are separated by a space and the spaces inside
+     * a name are no-break spaces, so a name never wraps. '' when there is
+     * none. The participants column of an Event card in the search results.
+     *
+     * @return string HTML
+     */
+    public function participantLinks(AbstractResourceEntityRepresentation $event)
+    {
+        $escape = $this->getView()->plugin('escapeHtml');
+        $compose = $this->getView()->plugin('ComposeResourceTitle');
+        $rows = [];
+        foreach ($this->creatorGroups($event) as $group) {
+            foreach ($group['agents'] as $agent) {
+                $name = trim((string) $agent->displayTitle());
+                if ($name !== '') {
+                    $rows[$agent->id()] = array_merge($compose->nameSortKey($name), [$agent->id(), $agent, $name]);
+                }
+            }
+        }
+        usort($rows, function ($a, $b) {
+            return [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]];
+        });
+        $links = [];
+        foreach ($rows as $row) {
+            $links[] = '<a href="' . $escape($row[3]->url()) . '">'
+                . str_replace(' ', '&nbsp;', $escape($row[4])) . '</a>';
+        }
+        return implode(' ', $links);
+    }
+
+    /**
      * Documents and Photographs referencing the supplied Events, merged into one
      * date-sorted list. Both templates are always traversed as a pair.
      *
@@ -533,9 +568,12 @@ class ItemRelations extends AbstractHelper
      * 'isPlaceholder' tells the card to add .is-placeholder, which sizes the
      * stand-in down instead of letting it fill the tile.
      *
+     * 'year' is the first four digits of 'date' (the raw date when it has
+     * none): the Event card's year column.
+     *
      * @param bool $showType Whether the caller renders the .item-type-grid chip.
      * @return array ['url','thumb','isPlaceholder','type','showType','name',
-     *                'composed','artist','date','medium']
+     *                'composed','artist','date','year','medium']
      */
     public function cardData(AbstractResourceEntityRepresentation $resource, $showType = true)
     {
@@ -557,6 +595,7 @@ class ItemRelations extends AbstractHelper
         }
         $showType = $showType && $type !== '';
         $compose = $this->getView()->plugin('ComposeResourceTitle');
+        $date = $this->literal($resource, 'dcterms:date');
         return [
             'url' => $resource->url(),
             'thumb' => $thumb,
@@ -566,7 +605,8 @@ class ItemRelations extends AbstractHelper
             'name' => $resource->displayTitle(),
             'composed' => $showType ? $compose->withoutType($resource) : $compose($resource),
             'artist' => $this->creatorNames($resource),
-            'date' => $this->literal($resource, 'dcterms:date'),
+            'date' => $date,
+            'year' => preg_match('/\d{4}/', $date, $m) ? $m[0] : $date,
             'medium' => $this->literal($resource, 'dcterms:medium'),
         ];
     }

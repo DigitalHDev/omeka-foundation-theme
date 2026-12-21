@@ -319,15 +319,17 @@ column, and the plain title in list view, which has its own artist/date/medium c
 would otherwise say the same things twice. Flipping that choice is deleting the
 `.is-list .item-name-*` rules; no JS is involved, the switcher is a class toggle.
 
-A tagged **Event** card shows `ComposeResourceTitle::linkedTitle()` in both views instead:
-the orange `dcterms:type` tag, two spaces, then `<title>, <year>, <participants>`, where the
-title links to the Event and each participant to their own page. Participants are every
-Agent `ItemRelations::creatorGroups()` returns — all role properties, no role labels, each
-Agent once — sorted by name with `ComposeResourceTitle::nameSortKey()` (the section-sort
-rule: Hebrew first), names separated by a space with no-break spaces inside each name; links are underlined. Links
-cannot nest, so such a card's `.item-link` is a `<div>` and only the image is a link
-(`.item-visual-link`). Since the title carries the year and the creators, list view hides
-that card's date and artist columns.
+A tagged **Event** card (`.is-event-card`) has one title in both views,
+`ComposeResourceTitle::taggedLink()`: the orange `dcterms:type` tag, two spaces, then the
+plain title as a link to the Event. Grid view shows that title alone; list view has four
+columns: thumbnail, title, year (`cardData()`'s `year`, the first four digits of
+`dcterms:date`) and participants (`ItemRelations::participantLinks()`: every Agent
+`creatorGroups()` returns — all role properties, no role labels, each Agent once — sorted
+by name with `ComposeResourceTitle::nameSortKey()`, the section-sort rule, Hebrew first;
+each name links to its page, names separated by a space with no-break spaces inside each
+name). The title and participant links are underlined. Links cannot nest, so such a
+card's `.item-link` is a `<div>` and only the image (`.item-visual-link`) and the links
+inside it are links.
 
 ### Section labels and the parent bar
 
