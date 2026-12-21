@@ -32,16 +32,12 @@
  * @var bool $namesOnly List view shows the plain name alone: no thumbnail, no
  *                      other columns, no type tag (the People section).
  *                      Default false.
- * @var bool $deferred  Render hidden (.is-deferred) until a section's
- *                      load-more button reveals it (Organization pages,
- *                      site.js setupRevealMore()). Default false.
  */
 $escape = $this->plugin('escapeHtml');
 $compose = $this->plugin('ComposeResourceTitle');
 $tagged = isset($tagged) ? (bool) $tagged : false;
 $showType = $tagged ? false : (isset($showType) ? $showType : true);
 $namesOnly = isset($namesOnly) ? (bool) $namesOnly : false;
-$deferred = isset($deferred) ? (bool) $deferred : false;
 
 $relations = $this->ItemRelations();
 $card = $relations->cardData($resource, $showType);
@@ -53,8 +49,7 @@ $mediaCard = $tagged && !$namesOnly
     && in_array($templateId, [$relations::TPL_DOCUMENT, $relations::TPL_PHOTOGRAPH], true);
 $linkedCard = $eventCard || $mediaCard;
 
-$classes = 'archive-item' . ($namesOnly ? ' names-only' : '') . ($linkedCard ? ' is-linked-card' : '')
-    . ($deferred ? ' is-deferred' : '');
+$classes = 'archive-item' . ($namesOnly ? ' names-only' : '') . ($linkedCard ? ' is-linked-card' : '');
 $visual = '<div class="item-visual' . ($card['isPlaceholder'] ? ' is-placeholder' : '') . '">'
     . ($thumb ? '<img src="' . $escape($thumb) . '" alt="">' : '')
     . '</div>';

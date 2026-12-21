@@ -1491,9 +1491,6 @@ body.lightbox-open {
   .search-sections.is-grid .archive-item { width: calc((100% - 72px) / 4); }
 }
 .section-count { font-weight: 400; }
-/* Organization page: cards past a section's first batch wait for its
-   load-more button (site.js, setupRevealMore()). */
-#results-container .archive-item.is-deferred { display: none; }
 
 /* ----------------------------------------
    RESPONSIVE

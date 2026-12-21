@@ -442,10 +442,11 @@ page) in four columns (`.search-sections`):
 | **א.נשים** | `eventPeople()` — People credited on those Events under any role property; names-only in list view | by name, `nameSortKey()` |
 | **מדיה** | `orgDocuments()` — `directDocuments()` plus the Documents of its Events, each once | by date |
 
-Each section shows 8 cards; **טען עוד פריטים** reveals the next 8. Unlike the search
-page there is no fragment request: every card is rendered on the server, those past
-the first 8 with `.is-deferred` (the card partial's `deferred` param), and
-`site.js` `setupRevealMore()` un-hides them. The **דפדוף** gallery and the feedback
+Each section renders its first 8 cards; **טען עוד פריטים** fetches the next 8 from
+the item URL's `?section=<template id>&offset=N` fragment, which computes only that
+section's list and returns the bare cards (`site.js` `setupSectionLoadMore()`, shared
+with the search page). Rendering every card up front took ~4s on an Org with 295
+People (item 1819). The **דפדוף** gallery and the feedback
 card follow, as on a Person page. The details drawer (after the hero's external links)
 holds only שמות נוספים (`dcterms:alternative`) and קישורים לזהות
 (`dcterms:isReferencedBy`) on an Organization; a Person also has שם פרטי / שם משפחה.
@@ -457,7 +458,7 @@ full-size hero and must not apply to the condensed layout.
 All the CSS these pages need already exists in `asset/css/site.css` (`.item-parent-bar`,
 `.item-hero-grid.condensed`, `.item-child .hero-file-link`, `.creators-link-cloud`,
 `.gallery-item`, …) and all the JS in `asset/js/site.js` (`setupItemDetails`,
-`setupViewSwitcher`, `setupLightbox`, and `setupRevealMore` for the Organization
+`setupViewSwitcher`, `setupLightbox`, and `setupSectionLoadMore` for the Organization
 sections' load-more).
 
 **Not implemented:** the newer modal feedback form (`.item-feedback-open-btn` /
@@ -601,6 +602,8 @@ The decade list itself comes from Events and Documents only; Photographs are lef
 the search never returns them.
 
 Fragment-only params: `section` (template id) and `offset` (see **Sections, no paging**).
+The same two params on an Organization's item URL return that page's section cards
+(see **Item show pages**).
 
 **Open items:** Photographs (template 20) are currently folded into Documents rather than shown as their
 own checkbox.

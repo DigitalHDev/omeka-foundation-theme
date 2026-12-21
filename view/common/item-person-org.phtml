@@ -31,6 +31,44 @@ $heroImage = $heroImage ?: $this->ResourcePlaceholder($item);
 
 $isOrganization = $templateId === OmekaTheme\Helper\ItemRelations::TPL_ORGANIZATION;
 
+// Organization sections render their first $orgBatch cards; the batch matches
+// the search results' FacetedSearch::SECTION_BATCH (not referenced by class
+// name: see CLAUDE.md, Content type order).
+$orgBatch = 8;
+
+// "Load more" fragment of an Organization section: ?section=<template id>
+// &offset=N returns that section's next batch of cards only, and computes only
+// that section's list. site.js (setupSectionLoadMore()) appends it, as on the
+// search page. Rendering every card up front cost ~4s on an Org with 295
+// People (item 1819).
+$fragmentSection = (int) $this->params()->fromQuery('section');
+if ($isOrganization && $fragmentSection && !$probe->active()) {
+    if ($fragmentSection === 16) {
+        $list = $relations->events($item);
+    } elseif ($fragmentSection === 17) {
+        $list = $relations->eventPeople($item);
+    } elseif ($fragmentSection === 15) {
+        $list = $relations->orgDocuments($item);
+    } else {
+        $list = [];
+    }
+    $offset = max(0, (int) $this->params()->fromQuery('offset'));
+    $cards = '';
+    foreach (array_slice($list, $offset, $orgBatch) as $resource) {
+        $cards .= $this->partial('common/archive-item-card', [
+            'resource' => $resource,
+            'tagged' => true,
+            'namesOnly' => $fragmentSection === 17,
+        ]);
+    }
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    echo $cards;
+    exit;
+}
+
 // Expandable "show more" details drawer, after the hero's external links.
 // Each entry renders only when present. bibo:uri is not here: the hero shows
 // it (common/item-hero-intro). An Organization has no given/family name.
@@ -62,9 +100,9 @@ foreach ($detailGroups as $group) {
 // Organization (18): three flat sections in the search-results style —
 // אירועים (events(): affiliation and role edges, by date), א.נשים (the People
 // credited on those Events, by name) and מדיה (the Org's own Documents and
-// its Events' Documents, each once, by date). Each shows $orgBatch cards and
-// a load-more button reveals the rest, $orgBatch at a time (site.js,
-// setupRevealMore()); every card is rendered on the server, as before.
+// its Events' Documents, each once, by date). Each renders its first
+// $orgBatch cards; a load-more button fetches the next $orgBatch from the
+// ?section=<tpl>&offset=N fragment above.
 //
 // Perf probe stages: 1 = eventsByRole (Person) / eventPeople (Org),
 // 2 = events, 3 = documents, 4 = galleryTiles (4 = full run).
@@ -86,15 +124,12 @@ $probe->stage(3, 'documents', count($documents));
 $galleryTiles = $relations->galleryTiles($item);
 $probe->stage(4, 'galleryTiles', count($galleryTiles));
 
-// Organization sections, in the content-type order. The batch matches the
-// search results' FacetedSearch::SECTION_BATCH (not referenced by class
-// name: see CLAUDE.md, Content type order).
-$orgBatch = 8;
+// Organization sections, in the content-type order, keyed by template id.
 $typeLabels = $this->plugin('ResourceTypeLabel')->contentTypes();
 $orgSections = $isOrganization ? array_filter([
-    ['label' => $typeLabels[16]['label'], 'resources' => $events, 'namesOnly' => false],
-    ['label' => $typeLabels[17]['label'], 'resources' => $people, 'namesOnly' => true],
-    ['label' => $typeLabels[15]['label'], 'resources' => $documents, 'namesOnly' => false],
+    16 => ['label' => $typeLabels[16]['label'], 'resources' => $events, 'namesOnly' => false],
+    17 => ['label' => $typeLabels[17]['label'], 'resources' => $people, 'namesOnly' => true],
+    15 => ['label' => $typeLabels[15]['label'], 'resources' => $documents, 'namesOnly' => false],
 ], function ($section) {
     return (bool) $section['resources'];
 }) : [];
@@ -173,24 +208,26 @@ $renderCard = function ($resource, $showType = true) use ($partial) {
 
     <div id="results-container" class="is-grid<?php echo $isOrganization ? ' search-sections' : ''; ?>">
         <?php if ($isOrganization): ?>
-        <?php $first = true; foreach ($orgSections as $section): ?>
+        <?php $first = true; foreach ($orgSections as $sectionTpl => $section): ?>
         <?php if (!$first): ?><hr class="group-divider"><?php endif; $first = false; ?>
         <?php $count = count($section['resources']); ?>
-        <div class="result-section">
+        <div class="result-section search-section">
             <div class="result-group-header"><?php echo $escape($section['label']); ?> <span class="section-count">(<?php echo $count; ?>)</span></div>
             <div class="group-content">
-                <?php foreach (array_values($section['resources']) as $i => $resource): ?>
+                <?php foreach (array_slice($section['resources'], 0, $orgBatch) as $resource): ?>
                 <?php echo $partial('common/archive-item-card', [
                     'resource' => $resource,
                     'tagged' => true,
                     'namesOnly' => $section['namesOnly'],
-                    'deferred' => $i >= $orgBatch,
                 ]); ?>
                 <?php endforeach; ?>
             </div>
             <?php if ($count > $orgBatch): ?>
             <div class="load-more-container">
-                <button type="button" class="load-more-btn reveal-more-btn" data-step="<?php echo $orgBatch; ?>">טען עוד פריטים</button>
+                <button type="button" class="load-more-btn section-load-more"
+                    data-src="<?php echo $escape($item->url() . '?section=' . $sectionTpl); ?>"
+                    data-offset="<?php echo $orgBatch; ?>"
+                    data-total="<?php echo $count; ?>">טען עוד פריטים</button>
             </div>
             <?php endif; ?>
         </div>
