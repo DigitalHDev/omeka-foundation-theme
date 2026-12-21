@@ -339,13 +339,47 @@ class ItemRelations extends AbstractHelper
         if ($this->templateId($item) !== self::TPL_ORGANIZATION) {
             return [];
         }
-        $people = [];
+        return $this->agentsOfEvents($item, self::TPL_PERSON);
+    }
+
+    /**
+     * The Organizations of a Person's Events, for their page's "ארגונים"
+     * section: the Events of events() (the role properties), then forward to
+     * each Event's Organizations through eventAgents() - its host
+     * (dcterms:relation) and those credited under any role property. Each
+     * Organization once, sorted by name as eventPeople().
+     *
+     * No queries of its own beyond events(), as eventPeople().
+     *
+     * Person-only; returns [] for any other template.
+     *
+     * @return AbstractResourceEntityRepresentation[]
+     */
+    public function eventOrganizations(AbstractResourceEntityRepresentation $item)
+    {
+        if ($this->templateId($item) !== self::TPL_PERSON) {
+            return [];
+        }
+        return $this->agentsOfEvents($item, self::TPL_ORGANIZATION);
+    }
+
+    /**
+     * The Agents of one template on all of an item's Events (events(), then
+     * eventAgents() on each), each once, sorted by name. Shared by
+     * eventPeople() and eventOrganizations().
+     *
+     * @param int $templateId TPL_PERSON or TPL_ORGANIZATION.
+     * @return AbstractResourceEntityRepresentation[]
+     */
+    protected function agentsOfEvents(AbstractResourceEntityRepresentation $item, $templateId)
+    {
+        $agents = [];
         foreach ($this->events($item) as $event) {
-            foreach ($this->eventAgents($event, self::TPL_PERSON) as $person) {
-                $people[$person->id()] = $person;
+            foreach ($this->eventAgents($event, $templateId) as $agent) {
+                $agents[$agent->id()] = $agent;
             }
         }
-        return $this->sortByName($people);
+        return $this->sortByName($agents);
     }
 
     /**

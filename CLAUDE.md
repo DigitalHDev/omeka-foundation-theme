@@ -102,7 +102,7 @@ them, so there is no ambiguity, but the stage numbers mean different things per 
 
 | Partial | Templates | Stages |
 |---|---|---|
-| `item-person-org.phtml` | 17, 18 | 1 = eventsByRole (Person) / eventPeople (Org), 2 = events, 3 = documents, 4 = galleryTiles |
+| `item-person-org.phtml` | 17, 18 | 1 = eventsByRole (Person) / eventPeople (Org), 2 = events (Person: and eventOrganizations), 3 = documents, 4 = galleryTiles |
 | `item-event.phtml` | 16 | 1 = parentResource, 2 = creatorGroups, 3 = eventAgents (orgs and people), 4 = relatedDocsAndPhotos |
 | `item-document.phtml` | 15, 20 | 1 = parentResource, 2 = creatorGroups |
 
@@ -286,7 +286,8 @@ configured in `config/theme.ini`.
 
 All three share the same chrome: a back-link parent bar, a hero, an expandable details
 drawer and the `commentForm` feedback card. Person/Org and Event pages add a results
-grid with a grid/list switcher: Person/Org get their related Events, Documents and
+grid with a grid/list switcher: a Person gets their Organizations, Events, Documents and
+installation photos, an Organization its Events, People, Documents and
 installation photos, an Event gets its Organizations, People and the Documents and
 Photographs that reference it.
 **A Document/Photograph page has no results grid** — it ends after the details drawer.
@@ -326,8 +327,8 @@ dropping the first part there would lose the name. Never do the dropping at a ca
 
 `view/common/archive-item-card.phtml` is the one copy of the result-card markup, shared by
 `search-results.phtml`, `item-person-org.phtml` and `item-event.phtml` (each previously held
-an identical copy). Params: `resource` and `showType` (default true — Person/Org Event
-cards pass false), `tagged` (default false — the search-results sections pass true: the
+an identical copy). Params: `resource` and `showType` (default true; no
+page passes false today), `tagged` (default false — the search-results and item-page sections pass true: the
 grid title becomes `ComposeResourceTitle::tagged()`, the home masonry's caption, the list
 title becomes `taggedName()` — the same orange type tag before the plain title — and the
 chip is dropped since the tag names the type) and `namesOnly` (default false — the People
@@ -353,11 +354,11 @@ card's `.item-link` is a `<div>` and only the image (`.item-visual-link`) and th
 inside it are links.
 
 A tagged **Document or Photograph** card (the מדיה section of the search results, the
-`?types[]=15` list page and an Organization page) shares the Event card's `.is-linked-card`
+`?types[]=15` list page and the item pages) shares the Event card's `.is-linked-card`
 markup, list columns and column widths: thumbnail, `taggedLink()` title, year (its own
 `dcterms:date`) and participants (`participantLinks()`, which reads its parent Event's
 credits through `creatorGroups()`). Grid view keeps the `tagged()` caption, as a
-non-underlined link. A Person page's מדיה cards are untagged and keep artist/date/medium.
+non-underlined link.
 
 ### Section labels and the parent bar
 
@@ -424,13 +425,23 @@ only select resources with a confirmed image, so they never show a placeholder. 
 פריטים נבחרים masonry does: `orgDescendantPool()` falls back to `ResourcePlaceholder`. The דפדוף gallery tiles are media files rather than resources
 and keep skipping a thumb-less entry.
 
-**The Person and Organization results grids differ**, on purpose.
+**Person and Organization pages** both render sections in the search-results style, but
+not the same ones.
 
-A **Person** page keeps the original layout: **אירועים** grouped by the role under which
-they took part (`eventsByRole()`, with `#event-group-N` anchors for the hero's role
-links), then a single **מדיה** section — `relatedByTemplate($events, 15)`, the
-second-degree list reached through their Events, since a Person has no direct Document
-edge. Do not change what **מדיה** means for a Person.
+A **Person** page has three, with tagged cards and the sticky header and count described
+for an Organization below:
+
+| Section | Source | Order |
+|---|---|---|
+| **ארגונים** | `eventOrganizations()` — the Organizations of their Events, hosts (`dcterms:relation`) and credited alike | by name, `nameSortKey()` |
+| **אירועים** | `eventsByRole()` — one subsection per role, in the order of the hero's role list, with the `#event-group-N` anchors that list links to | by date within a role |
+| **מדיה** | `relatedByTemplate($events, 15)` — the Documents of their Events, each once | by date |
+
+Each role subsection renders its own first 8 cards and has its own load-more button, so
+every anchor exists from the start; its fragment adds `&group=<index>` to
+`?section=16&offset=N`. An Event under two roles appears in both subsections and is counted
+once in the section header. A Person has no direct Document edge: do not change what
+**מדיה** means for a Person.
 
 An **Organization** page renders three flat sections in the search-results style, in
 the content-type order, each headed by its `ResourceTypeLabel` label and count (the
@@ -454,8 +465,8 @@ holds only שמות נוספים (`dcterms:alternative`) and קישורים לז
 
 The section markup — header with count, first batch of tagged cards, load-more button —
 is one shared partial, `view/common/item-sections.phtml` (params `item`, `sections`
-keyed by template id with `label` / `resources` / `namesOnly`, and `batch`), used by the
-Organization and Event pages. Each page answers its own `?section=&offset=` fragment,
+keyed by template id with `label` / `resources` / `namesOnly` and optional `groups`, and
+`batch`), used by the Person, Organization and Event pages. Each page answers its own `?section=&offset=` fragment,
 since only it knows how to compute one section's list.
 
 An **Event** page has the same kind of sections below the hero, under **פריטים קשורים**
@@ -478,8 +489,8 @@ full-size hero and must not apply to the condensed layout.
 All the CSS these pages need already exists in `asset/css/site.css` (`.item-parent-bar`,
 `.item-hero-grid.condensed`, `.item-child .hero-file-link`, `.creators-link-cloud`,
 `.gallery-item`, …) and all the JS in `asset/js/site.js` (`setupItemDetails`,
-`setupViewSwitcher`, `setupLightbox`, and `setupSectionLoadMore` for the Organization
-and Event sections' load-more).
+`setupViewSwitcher`, `setupLightbox`, and `setupSectionLoadMore` for the item-page
+sections' load-more).
 
 **Not implemented:** the newer modal feedback form (`.item-feedback-open-btn` /
 `#item-feedback-modal`) from the design has no CSS in `site.css` and no JS in `site.js`;
@@ -491,7 +502,8 @@ creator-role property), `mediaTiles()` (one resource's own files as gallery tile
 currently unused by any template),
 `relatedDocsAndPhotos()`, `eventAgents()` (an Event's Organizations or People, for
 its page's sections), `orgDocuments()` and `eventPeople()` (the Organization page's
-מדיה and א.נשים sections above; `eventPeople()` reads `eventAgents()` per Event), `directDocuments()` (an Org's own Documents, read by
+מדיה and א.נשים sections above), `eventOrganizations()` (the Person page's ארגונים section; it
+and `eventPeople()` read `eventAgents()` per Event), `directDocuments()` (an Org's own Documents, read by
 `orgDocuments()`) and `docsFromEventsByRole()` (an Org's Event Documents grouped by role —
 currently unused by any template; all four return `[]` for any other template), and
 `primaryFileLink()` (the hero "open file" target, or the YouTube link for a video
@@ -627,8 +639,8 @@ The decade list itself comes from Events and Documents only; Photographs are lef
 the search never returns them.
 
 Fragment-only params: `section` (template id) and `offset` (see **Sections, no paging**).
-The same two params on an Organization's or Event's item URL return that page's section cards
-(see **Item show pages**).
+The same two params on a Person's, Organization's or Event's item URL return that page's section
+cards, with `group` (role index) added for a Person's Events (see **Item show pages**).
 
 **Open items:** Photographs (template 20) are currently folded into Documents rather than shown as their
 own checkbox.

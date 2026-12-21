@@ -31,30 +31,41 @@ $heroImage = $heroImage ?: $this->ResourcePlaceholder($item);
 
 $isOrganization = $templateId === OmekaTheme\Helper\ItemRelations::TPL_ORGANIZATION;
 
-// Organization sections render their first $orgBatch cards; the batch matches
-// the search results' FacetedSearch::SECTION_BATCH (not referenced by class
-// name: see CLAUDE.md, Content type order).
-$orgBatch = 8;
+// One section's full list, keyed by template id. $group selects one role of a
+// Person's Events by its index in eventsByRole().
+$sectionList = function ($sectionTpl, $group = 0) use ($relations, $item, $isOrganization) {
+    if ($isOrganization) {
+        switch ($sectionTpl) {
+            case 16: return $relations->events($item);
+            case 17: return $relations->eventPeople($item);
+            case 15: return $relations->orgDocuments($item);
+        }
+        return [];
+    }
+    switch ($sectionTpl) {
+        case 18: return $relations->eventOrganizations($item);
+        case 16: return $relations->eventsByRole($item)[$group]['events'] ?? [];
+        case 15: return $relations->relatedByTemplate($relations->events($item), 15);
+    }
+    return [];
+};
 
-// "Load more" fragment of an Organization section: ?section=<template id>
-// &offset=N returns that section's next batch of cards only, and computes only
-// that section's list. site.js (setupSectionLoadMore()) appends it, as on the
-// search page. Rendering every card up front cost ~4s on an Org with 295
+// Sections (and a Person's role groups) render their first $batch cards; the
+// batch matches the search results' FacetedSearch::SECTION_BATCH (not
+// referenced by class name: see CLAUDE.md, Content type order).
+$batch = 8;
+
+// "Load more" fragment: ?section=<template id>&offset=N, plus &group=<index>
+// for a Person's Events, returns the next batch of cards only, and computes
+// only that section's list. site.js (setupSectionLoadMore()) appends it, as on
+// the search page. Rendering every card up front cost ~4s on an Org with 295
 // People (item 1819).
 $fragmentSection = (int) $this->params()->fromQuery('section');
-if ($isOrganization && $fragmentSection && !$probe->active()) {
-    if ($fragmentSection === 16) {
-        $list = $relations->events($item);
-    } elseif ($fragmentSection === 17) {
-        $list = $relations->eventPeople($item);
-    } elseif ($fragmentSection === 15) {
-        $list = $relations->orgDocuments($item);
-    } else {
-        $list = [];
-    }
+if ($fragmentSection && !$probe->active()) {
+    $list = $sectionList($fragmentSection, (int) $this->params()->fromQuery('group'));
     $offset = max(0, (int) $this->params()->fromQuery('offset'));
     $cards = '';
-    foreach (array_slice($list, $offset, $orgBatch) as $resource) {
+    foreach (array_slice($list, $offset, $batch) as $resource) {
         $cards .= $this->partial('common/archive-item-card', [
             'resource' => $resource,
             'tagged' => true,
@@ -93,73 +104,71 @@ foreach ($detailGroups as $group) {
 
 // Related items.
 //
-// Person (17): first-degree Events grouped by the role under which the
-// person took part, then "מדיה" — the second-degree Documents reached
-// through their Events (there is no direct edge; Relationships.md §4).
+// Both templates render sections in the search-results style, in the
+// content-type order (common/item-sections):
 //
-// Organization (18): three flat sections in the search-results style —
-// אירועים (events(): affiliation and role edges, by date), א.נשים (the People
-// credited on those Events, by name) and מדיה (the Org's own Documents and
-// its Events' Documents, each once, by date). Each renders its first
-// $orgBatch cards; a load-more button fetches the next $orgBatch from the
-// ?section=<tpl>&offset=N fragment above.
+// Person (17): ארגונים (the Organizations of their Events, by name), אירועים
+// (one subsection per role, in the order of the hero's role list) and מדיה —
+// the second-degree Documents reached through their Events, each once, by date
+// (there is no direct edge; Relationships.md §4).
+//
+// Organization (18): אירועים (events(): affiliation and role edges, by date),
+// א.נשים (the People credited on those Events, by name) and מדיה (the Org's
+// own Documents and its Events' Documents, each once, by date).
 //
 // Perf probe stages: 1 = eventsByRole (Person) / eventPeople (Org),
-// 2 = events, 3 = documents, 4 = galleryTiles (4 = full run).
+// 2 = events (Person: and eventOrganizations), 3 = documents,
+// 4 = galleryTiles (4 = full run).
 $eventGroups = [];
 $people = [];
+$organizations = [];
 if ($isOrganization) {
-    $people = $relations->eventPeople($item);
+    $people = $sectionList(17);
     $probe->stage(1, 'eventPeople', count($people));
 } else {
     $eventGroups = $relations->eventsByRole($item);
     $probe->stage(1, 'eventsByRole', count($eventGroups));
+    $organizations = $sectionList(18);
 }
 $events = $relations->events($item);
 $probe->stage(2, 'events', count($events));
-$documents = $isOrganization
-    ? $relations->orgDocuments($item)
-    : $relations->relatedByTemplate($events, OmekaTheme\Helper\ItemRelations::TPL_DOCUMENT);
+$documents = $sectionList(15);
 $probe->stage(3, 'documents', count($documents));
 $galleryTiles = $relations->galleryTiles($item);
 $probe->stage(4, 'galleryTiles', count($galleryTiles));
-
-// Organization sections, in the content-type order, keyed by template id.
-$typeLabels = $this->plugin('ResourceTypeLabel')->contentTypes();
-$orgSections = $isOrganization ? array_filter([
-    16 => ['label' => $typeLabels[16]['label'], 'resources' => $events, 'namesOnly' => false],
-    17 => ['label' => $typeLabels[17]['label'], 'resources' => $people, 'namesOnly' => true],
-    15 => ['label' => $typeLabels[15]['label'], 'resources' => $documents, 'namesOnly' => false],
-], function ($section) {
-    return (bool) $section['resources'];
-}) : [];
 
 // Each named role group gets an anchor id on its subsection header. On a
 // Person the distinct role names are also the hero's types line, each jumping
 // to that group's subsection. An Organization's hero lists its own
 // dcterms:type instead (common/item-hero-intro).
 $anchors = [];
-$groupAnchorIds = [];
+$sectionGroups = [];
 $seenLabels = [];
 foreach ($eventGroups as $index => $group) {
-    if ($group['label'] === '') {
-        continue;
+    $anchor = null;
+    if ($group['label'] !== '' && !isset($seenLabels[$group['label']])) {
+        $seenLabels[$group['label']] = true;
+        $anchor = 'event-group-' . $index;
+        $anchors[] = ['label' => $group['label'], 'href' => '#' . $anchor];
     }
-    if (isset($seenLabels[$group['label']])) {
-        continue;
-    }
-    $seenLabels[$group['label']] = true;
-    $groupAnchorIds[$index] = 'event-group-' . $index;
-    $anchors[] = ['label' => $group['label'], 'href' => '#event-group-' . $index];
+    $sectionGroups[$index] = [
+        'label' => $group['label'],
+        'anchor' => $anchor,
+        'resources' => $group['events'],
+    ];
 }
 
+// Sections in the content-type order, keyed by template id; item-sections
+// skips the empty ones.
+$typeLabels = $this->plugin('ResourceTypeLabel')->contentTypes();
+$sections = [
+    18 => ['label' => $typeLabels[18]['label'], 'resources' => $organizations, 'namesOnly' => false],
+    16 => ['label' => $typeLabels[16]['label'], 'resources' => $events, 'namesOnly' => false, 'groups' => $sectionGroups],
+    17 => ['label' => $typeLabels[17]['label'], 'resources' => $people, 'namesOnly' => true],
+    15 => ['label' => $typeLabels[15]['label'], 'resources' => $documents, 'namesOnly' => false],
+];
+
 $partial = $this->plugin('partial');
-$renderCard = function ($resource, $showType = true) use ($partial) {
-    echo $partial('common/archive-item-card', [
-        'resource' => $resource,
-        'showType' => $showType,
-    ]);
-};
 ?>
 
 <section class="section-container item-hero-grid">
@@ -206,43 +215,12 @@ $renderCard = function ($resource, $showType = true) use ($partial) {
         </div>
     </div>
 
-    <div id="results-container" class="is-grid<?php echo $isOrganization ? ' search-sections' : ''; ?>">
-        <?php if ($isOrganization): ?>
+    <div id="results-container" class="is-grid search-sections">
         <?php echo $partial('common/item-sections', [
             'item' => $item,
-            'sections' => $orgSections,
-            'batch' => $orgBatch,
+            'sections' => $sections,
+            'batch' => $batch,
         ]); ?>
-        <?php else: ?>
-        <?php if ($eventGroups): ?>
-        <div class="result-section">
-            <div class="result-group-header">אירועים</div>
-            <?php foreach ($eventGroups as $index => $group): ?>
-            <div class="result-subgroup">
-                <?php if ($group['label'] !== ''): ?>
-                <?php /* The anchor sits on the label itself so the jump lands with the
-                         group name visible; .result-subgroup-header[id] carries the
-                         scroll-margin that clears the sticky bars. */ ?>
-                <h4 class="result-subgroup-header"<?php if (isset($groupAnchorIds[$index])): ?> id="<?php echo $escape($groupAnchorIds[$index]); ?>"<?php endif; ?>><?php echo $escape($group['label']); ?></h4>
-                <?php endif; ?>
-                <div class="group-content">
-                    <?php foreach ($group['events'] as $event) { $renderCard($event, false); } ?>
-                </div>
-            </div>
-            <?php endforeach; ?>
-        </div>
-        <?php endif; ?>
-
-        <?php if ($documents): ?>
-        <?php if ($events): ?><hr class="group-divider"><?php endif; ?>
-        <div class="result-section">
-            <div class="result-group-header">מדיה</div>
-            <div class="group-content">
-                <?php foreach ($documents as $document) { $renderCard($document); } ?>
-            </div>
-        </div>
-        <?php endif; ?>
-        <?php endif; ?>
 
         <?php if ($galleryTiles): ?>
         <?php if ($events || $documents): ?><hr class="group-divider"><?php endif; ?>

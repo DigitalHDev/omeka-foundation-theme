@@ -342,17 +342,18 @@
     }
 
     /* ------------------------------------------------------------------ *
-     * Search results and Organization pages: per-section "load more". Each
+     * Search results and item pages: per-section "load more". Each
      * button fetches the section's next batch (?section=<tpl>&offset=N,
-     * rendered by browse.phtml or item-person-org.phtml) and appends the
-     * cards to its section.
+     * rendered by browse.phtml, item-person-org.phtml or item-event.phtml)
+     * and appends the cards to its section - or, for a Person's Events, to
+     * its role group (&group=<index>).
      * ------------------------------------------------------------------ */
     function setupSectionLoadMore() {
         $('.section-load-more').on('click', function () {
             var $btn = $(this);
             var offset = parseInt($btn.attr('data-offset'), 10) || 0;
             var total = parseInt($btn.attr('data-total'), 10) || 0;
-            var $content = $btn.closest('.search-section').find('.group-content');
+            var $content = $btn.closest('.result-subgroup, .search-section').find('.group-content');
             if ($btn.prop('disabled')) {
                 return;
             }

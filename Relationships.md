@@ -108,6 +108,7 @@ intermediate node between an Organization and a Document.
 | **Org** | Docs by role | `eventsByRole()`, then reverse via 13 per group | `ItemRelations::docsFromEventsByRole()` (currently unused) |
 | **Org** | all its Docs (item page "מדיה") | `directDocuments()` ∪ (`events()`, then reverse via 13), each once | `ItemRelations::orgDocuments()` |
 | Org | People | Events (13 **and** role props), then forward via role props; People only | `ItemRelations::eventPeople()`; also `linked-resources.phtml` config 18 → "People in Events" |
+| Person | Orgs | Events (role props), then forward via 13 ∪ role props; Orgs only, each once | `ItemRelations::eventOrganizations()` |
 | Doc/Photo | Event / Org / Person | forward via 13, then Event's values | `HomeGraph::walkToType()` |
 | Org item set | Docs + Photos | per Org: reverse via `DIRECT_DOC_PROPS` (direct), **and** reverse via 13 + role props → Events → reverse 13 → Docs/Photos | `HomeGraph::orgDescendantPool()` |
 | Doc | Event's domain / type | forward via 13, then Event's `cidoc:P19i_was_made_for` / `dcterms:type` | `FacetedSearch` |
