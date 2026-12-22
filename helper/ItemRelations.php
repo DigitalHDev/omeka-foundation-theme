@@ -8,7 +8,7 @@ use Omeka\Api\Representation\AbstractResourceEntityRepresentation;
  * Connection lookups for the redesigned item pages: Person / Organization
  * (Designs/item.html) and Document / Photograph / Event (Designs/item-child.html).
  * Returns resource/media objects (not rendered HTML) so the templates can build
- * the bespoke "related items" grid and the media gallery.
+ * the bespoke "related items" grid.
  *
  * The traversal RULES are kept identical to SecondDegreeResources and
  * view/common/resource-page-block-layout/linked-resources.phtml — this helper
@@ -33,7 +33,6 @@ use Omeka\Api\Representation\AbstractResourceEntityRepresentation;
  *   $relations = $this->ItemRelations();
  *   $events    = $relations->events($item);
  *   $docs      = $relations->relatedByTemplate($events, ItemRelations::TPL_DOCUMENT);
- *   $tiles     = $relations->galleryTiles($item);
  */
 class ItemRelations extends AbstractHelper
 {
@@ -244,58 +243,10 @@ class ItemRelations extends AbstractHelper
     }
 
     /**
-     * An Organization's second-degree Documents — those referencing its Events —
-     * grouped by the relationship under which the Org took part in the Event, so
-     * the headings match the "אירועים" section above them verbatim. The
-     * dcterms:relation (13) affiliation group leads and stays unlabeled, exactly
-     * as in eventsByRole().
-     *
-     * Two levels of de-duplication:
-     *  - across groups: first group wins, so a Document is never listed twice
-     *    (mirrors eventsByRole()'s rule for Events);
-     *  - against $excludeIds: pass directDocuments()'s ids so a Document
-     *    carrying dcterms:relation to BOTH the Org and one of its Events is
-     *    listed under "מדיה" only.
-     *
-     * Adds no queries over the flat relatedByTemplate() call it replaces —
-     * subjects() memoizes per (event, template, property) and these are the same
-     * Events, visited per group instead of as one list.
-     *
-     * Organization-only; returns [] for any other template.
-     *
-     * @param int[] $excludeIds Document ids already rendered elsewhere.
-     * @return array[] Each: ['label' => string, 'documents' => resource[]]
-     */
-    public function docsFromEventsByRole(AbstractResourceEntityRepresentation $item, array $excludeIds = [])
-    {
-        if ($this->templateId($item) !== self::TPL_ORGANIZATION) {
-            return [];
-        }
-        $seen = array_fill_keys($excludeIds, true);
-        $groups = [];
-        foreach ($this->eventsByRole($item) as $group) {
-            $documents = [];
-            foreach ($this->relatedByTemplate($group['events'], self::TPL_DOCUMENT) as $document) {
-                if (isset($seen[$document->id()])) {
-                    continue;
-                }
-                $seen[$document->id()] = true;
-                $documents[] = $document;
-            }
-            if ($documents) {
-                $groups[] = ['label' => $group['label'], 'documents' => $documents];
-            }
-        }
-        return $groups;
-    }
-
-    /**
      * All of an Organization's Documents in one list, for its page's single
      * "מדיה" section: its own (directDocuments(), first degree) and those of
      * its Events (relatedByTemplate() over events(), second degree), each
-     * Document once, sorted by date. Adds no queries over directDocuments()
-     * plus docsFromEventsByRole(), which it replaces on the page: subjects()
-     * memoizes, and these are the same Events.
+     * Document once, sorted by date.
      *
      * Organization-only; returns [] for any other template. A Person page's
      * "מדיה" stays relatedByTemplate($events, TPL_DOCUMENT).
@@ -380,46 +331,6 @@ class ItemRelations extends AbstractHelper
             }
         }
         return $this->sortByName($agents);
-    }
-
-    /**
-     * Build the "דפדוף" gallery tiles from the Documents and Photographs
-     * connected to this Person/Org (second degree, via their Events).
-     *
-     *  - A Document/Photograph whose dcterms:type is "וידאו" yields one video
-     *    tile played from its bibo:uri (YouTube).
-     *  - Otherwise every image media file yields one tile. When a source has
-     *    more than one media file, the media's own title is appended to the
-     *    composed document caption so the tiles are distinguishable.
-     *
-     * @return array[] Each: ['kind'=>'image'|'video', 'thumb'=>str, 'full'=>str,
-     *                        'embed'=>str|null, 'caption'=>str]
-     */
-    public function galleryTiles(AbstractResourceEntityRepresentation $item)
-    {
-        $events = $this->events($item);
-        $sources = array_merge(
-            $this->relatedByTemplate($events, self::TPL_DOCUMENT),
-            $this->relatedByTemplate($events, self::TPL_PHOTOGRAPH)
-        );
-
-        $tiles = [];
-        foreach ($sources as $source) {
-            $tiles = array_merge($tiles, $this->tilesForSource($source));
-        }
-        return $tiles;
-    }
-
-    /**
-     * Gallery tiles for a single Document/Photograph's own media, in the same
-     * shape as galleryTiles(). Used by the Document item page, whose results
-     * grid shows the item's own files rather than second-degree resources.
-     *
-     * @return array[] See galleryTiles().
-     */
-    public function mediaTiles(AbstractResourceEntityRepresentation $resource)
-    {
-        return $this->tilesForSource($resource);
     }
 
     /**
@@ -708,9 +619,8 @@ class ItemRelations extends AbstractHelper
      * Document connected to the Event (see eventThumbnail()). The pick is random,
      * so the image varies between requests.
      *
-     * 'composed' is the ComposeResourceTitle title the card grid displays - the
-     * same helper that already captions the gallery/lightbox tiles in
-     * tilesForSource(). When the card is going to print the type chip above the
+     * 'composed' is the ComposeResourceTitle title the card grid displays.
+     * When the card is going to print the type chip above the
      * title ('showType'), the type is taken out of the composed title so it is
      * not said twice; ComposeResourceTitle::withoutType() owns that rule.
      * 'name' stays the plain display title, for the list view's own columns.
@@ -786,59 +696,6 @@ class ItemRelations extends AbstractHelper
     }
 
     // ---- low-level helpers -------------------------------------------------
-
-    /**
-     * Tiles for one Document/Photograph. Shared by galleryTiles() and
-     * mediaTiles() so the video/multi-media caption rules stay in one place.
-     *
-     * @return array[]
-     */
-    protected function tilesForSource(AbstractResourceEntityRepresentation $source)
-    {
-        $caption = $this->getView()->ComposeResourceTitle($source);
-
-        if ($this->isVideo($source)) {
-            $embed = $this->youtubeEmbed($this->uriValue($source, 'bibo:uri'));
-            if (!$embed) {
-                return [];
-            }
-            return [[
-                'kind' => 'video',
-                'thumb' => $source->thumbnailDisplayUrl('large')
-                    ?: $source->thumbnailDisplayUrl('medium'),
-                'full' => null,
-                'embed' => $embed,
-                'caption' => $caption,
-            ]];
-        }
-
-        $imageMedia = [];
-        foreach ($source->media() as $media) {
-            if ($media->hasThumbnails()) {
-                $imageMedia[] = $media;
-            }
-        }
-        $multi = count($imageMedia) > 1;
-
-        $tiles = [];
-        foreach ($imageMedia as $media) {
-            $mediaCaption = $caption;
-            if ($multi) {
-                $title = trim((string) $media->displayTitle(''));
-                if ($title !== '') {
-                    $mediaCaption = $caption === '' ? $title : $caption . ', ' . $title;
-                }
-            }
-            $tiles[] = [
-                'kind' => 'image',
-                'thumb' => $media->thumbnailUrl('large'),
-                'full' => $media->originalUrl() ?: $media->thumbnailUrl('large'),
-                'embed' => null,
-                'caption' => $mediaCaption,
-            ];
-        }
-        return $tiles;
-    }
 
     /**
      * Items of a template that reference $targetId through one property, scoped
@@ -978,23 +835,6 @@ class ItemRelations extends AbstractHelper
         }
         $uri = $value->uri();
         return (string) ($uri !== null && $uri !== '' ? $uri : $value->value());
-    }
-
-    /**
-     * Build a YouTube embed URL from a watch / youtu.be / embed link, or '' if
-     * the URL is not recognizably YouTube.
-     */
-    protected function youtubeEmbed($url)
-    {
-        $url = trim((string) $url);
-        if ($url === '') {
-            return '';
-        }
-        $id = '';
-        if (preg_match('~(?:youtube\.com/(?:watch\?(?:.*&)?v=|embed/|v/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})~', $url, $m)) {
-            $id = $m[1];
-        }
-        return $id === '' ? '' : 'https://www.youtube.com/embed/' . $id;
     }
 
     /**

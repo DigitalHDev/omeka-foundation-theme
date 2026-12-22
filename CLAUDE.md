@@ -31,7 +31,7 @@ This is a customized version of the Omeka S Foundation theme ("Foundation-Dev", 
 - `asset/css/` — Compiled CSS stylesheets (default, inkwell, revolution, seafoam).
 - `asset/scss/` — SCSS source files. Compiled via gulp (`gulpfile.js`).
 - `asset/js/` — JavaScript files. `site.js` drives the active design chrome (search panel,
-  filter drawer, view switcher, lightbox); `show.js` / `browse.js` are legacy.
+  filter drawer, view switcher); `show.js` / `browse.js` are legacy.
 - `helper/` — PHP view helper classes (`TabManager.php`, `SecondDegreeResources.php`,
   `ItemRelations.php`, `HomeGraph.php`, `ComposeResourceTitle.php`, `FacetedSearch.php`,
   `ResourcePlaceholder.php`, `ResourceTypeLabel.php`).
@@ -102,7 +102,7 @@ them, so there is no ambiguity, but the stage numbers mean different things per 
 
 | Partial | Templates | Stages |
 |---|---|---|
-| `item-person-org.phtml` | 17, 18 | 1 = eventsByRole (Person) / eventPeople (Org), 2 = events (Person: and eventOrganizations), 3 = documents, 4 = galleryTiles |
+| `item-person-org.phtml` | 17, 18 | 1 = eventsByRole (Person) / eventPeople (Org), 2 = events (Person: and eventOrganizations), 3 = documents |
 | `item-event.phtml` | 16 | 1 = parentResource, 2 = creatorGroups, 3 = eventAgents (orgs and people), 4 = relatedDocsAndPhotos |
 | `item-document.phtml` | 15, 20 | 1 = parentResource, 2 = creatorGroups |
 
@@ -286,10 +286,9 @@ configured in `config/theme.ini`.
 
 All three share the same chrome: a back-link parent bar, a hero, an expandable details
 drawer and the `commentForm` feedback card. Person/Org and Event pages add a results
-grid with a grid/list switcher: a Person gets their Organizations, Events, Documents and
-installation photos, an Organization its Events, People, Documents and
-installation photos, an Event gets its Organizations, People and the Documents and
-Photographs that reference it.
+grid with a grid/list switcher: a Person gets their Organizations, Events and
+Documents, an Organization its Events, People and Documents, an Event its
+Organizations, People and the Documents and Photographs that reference it.
 **A Document/Photograph page has no results grid** — it ends after the details drawer.
 
 ### Hero intro
@@ -314,7 +313,7 @@ above the partial; the creators cloud and the details drawer follow it, per temp
 
 Every thumbnail on the site that is **not a hero image** is labelled with the
 `ComposeResourceTitle` construction rather than the bare `dcterms:title`: the home page's
-masonry and discover tiles, the דפדוף gallery/lightbox captions, and the `.archive-item`
+masonry and discover tiles, and the `.archive-item`
 result cards on the search-results, Person/Org and Event pages. Hero images keep
 `displayTitle()`. `ComposeResourceTitle` is the single source of truth — do not rebuild a
 title anywhere else.
@@ -422,8 +421,7 @@ while the thumbnail is null, so the placeholder renders wrapped in the
 
 On the home page, the content-type tiles (`HomeGraph::imagePool()` / `discoverTile()`)
 only select resources with a confirmed image, so they never show a placeholder. The
-פריטים נבחרים masonry does: `orgDescendantPool()` falls back to `ResourcePlaceholder`. The דפדוף gallery tiles are media files rather than resources
-and keep skipping a thumb-less entry.
+פריטים נבחרים masonry does: `orgDescendantPool()` falls back to `ResourcePlaceholder`.
 
 **Person and Organization pages** both render sections in the search-results style, but
 not the same ones.
@@ -458,8 +456,8 @@ Each section renders its first 8 cards; **טען עוד פריטים** fetches t
 the item URL's `?section=<template id>&offset=N` fragment, which computes only that
 section's list and returns the bare cards (`site.js` `setupSectionLoadMore()`, shared
 with the search page). Rendering every card up front took ~4s on an Org with 295
-People (item 1819). The **דפדוף** gallery and the feedback
-card follow, as on a Person page. The details drawer (after the hero's external links)
+People (item 1819). The feedback card
+follows, as on a Person page. The details drawer (after the hero's external links)
 holds only שמות נוספים (`dcterms:alternative`) and קישורים לזהות
 (`dcterms:isReferencedBy`) on an Organization; a Person also has שם פרטי / שם משפחה.
 
@@ -488,8 +486,8 @@ full-size hero and must not apply to the condensed layout.
 
 All the CSS these pages need already exists in `asset/css/site.css` (`.item-parent-bar`,
 `.item-hero-grid.condensed`, `.item-child .hero-file-link`, `.creators-link-cloud`,
-`.gallery-item`, …) and all the JS in `asset/js/site.js` (`setupItemDetails`,
-`setupViewSwitcher`, `setupLightbox`, and `setupSectionLoadMore` for the item-page
+…) and all the JS in `asset/js/site.js` (`setupItemDetails`,
+`setupViewSwitcher`, and `setupSectionLoadMore` for the item-page
 sections' load-more).
 
 **Not implemented:** the newer modal feedback form (`.item-feedback-open-btn` /
@@ -498,14 +496,11 @@ the pages use the inline `commentForm` card instead.
 
 `helper/ItemRelations.php` supplies the data. Beyond the Person/Org methods it exposes:
 `parentResource()` (the parent-bar target), `creatorGroups()` (**Agents** grouped by
-creator-role property), `mediaTiles()` (one resource's own files as gallery tiles —
-currently unused by any template),
-`relatedDocsAndPhotos()`, `eventAgents()` (an Event's Organizations or People, for
+creator-role property), `relatedDocsAndPhotos()`, `eventAgents()` (an Event's Organizations or People, for
 its page's sections), `orgDocuments()` and `eventPeople()` (the Organization page's
 מדיה and א.נשים sections above), `eventOrganizations()` (the Person page's ארגונים section; it
 and `eventPeople()` read `eventAgents()` per Event), `directDocuments()` (an Org's own Documents, read by
-`orgDocuments()`) and `docsFromEventsByRole()` (an Org's Event Documents grouped by role —
-currently unused by any template; all four return `[]` for any other template), and
+`orgDocuments()`; these four return `[]` for any other template), and
 `primaryFileLink()` (the hero "open file" target, or the YouTube link for a video
 Document), and `cardData($resource, $showType = true)` (one card's columns; its `composed`
 key is the ComposeResourceTitle title, with the type dropped when `$showType` and a type

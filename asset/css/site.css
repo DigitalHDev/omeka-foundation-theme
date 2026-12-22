@@ -1017,19 +1017,6 @@ body:not(.item) #results-container.is-grid {
   color: #6d6b67;
   margin-inline-start: 12px;
 }
-.installation-gallery-section {
-  background: #e2e0dc;
-  padding: 28px var(--page-gutter) 6rem;
-  margin-top: 30px;
-  margin-right: calc(-1 * var(--page-gutter));
-  margin-left: calc(-1 * var(--page-gutter));
-  width: calc(100% + (2 * var(--page-gutter)));
-}
-.installation-gallery-section .result-group-header {
-  margin-top: 0;
-  background: transparent;
-}
-
 .item-parent-bar {
   padding-top: clamp(18px, 2.4vw, 26px);
   padding-bottom: clamp(18px, 2.4vw, 26px);
@@ -1068,158 +1055,6 @@ body:not(.item) #results-container.is-grid {
 }
 .item-parent-link .ph-light {
   font-size: 1rem;
-}
-
-.gallery-content {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 30px;
-}
-.gallery-item {
-  margin: 0;
-}
-.gallery-thumb-btn {
-  position: relative;
-  width: 100%;
-  border: none;
-  background: #ffffff;
-  padding: 8px;
-  text-align: right;
-  cursor: zoom-in;
-  transition: border-color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
-}
-.gallery-thumb-btn:hover {
-  border-color: var(--basalt);
-  transform: translateY(-3px);
-  box-shadow: 0 10px 20px rgba(42, 40, 37, 0.12);
-}
-.gallery-thumb-btn img {
-  width: 100%;
-  height: 170px;
-  object-fit: cover;
-  display: block;
-}
-.gallery-thumb-label {
-  display: block;
-  font-family: var(--font-narkiss);
-  font-size: 12px;
-  margin-top: 6px;
-  color: var(--basalt);
-}
-
-.gallery-zoom-icon {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.72);
-  color: var(--basalt);
-  border: 1px solid rgba(0, 0, 0, 0.65);
-  pointer-events: none;
-}
-.gallery-zoom-icon i {
-  font-size: 1.05rem;
-}
-
-.is-list .installation-gallery-section .gallery-content {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 26px;
-}
-.is-list .installation-gallery-section .gallery-item {
-  margin: 0;
-}
-
-.lightbox-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(255, 255, 255, 0.9);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 4vh 4vw;
-  z-index: 100001;
-  backdrop-filter: blur(2px);
-}
-.lightbox-overlay.active {
-  display: flex;
-}
-.lightbox-frame {
-  margin: 0;
-  max-width: min(1200px, 88vw);
-  width: 100%;
-  text-align: center;
-}
-.lightbox-frame img {
-  max-width: 100%;
-  max-height: 76vh;
-  object-fit: contain;
-  background: #fff;
-  border: 1px solid #b9b7b4;
-  padding: 10px;
-}
-.lightbox-video {
-  position: relative;
-  width: 100%;
-  max-width: min(1200px, 88vw);
-  aspect-ratio: 16 / 9;
-  margin: 0 auto;
-  background: #000;
-}
-.lightbox-video iframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-#lightbox-caption {
-  color: var(--basalt);
-  font-family: var(--font-narkiss);
-  font-size: 18px;
-  margin-top: 14px;
-}
-.lightbox-close,
-.lightbox-nav,
-.lightbox-download {
-  position: absolute;
-  background: transparent;
-  color: var(--basalt);
-  border: 1px solid rgba(42, 40, 37, 0.6);
-  cursor: pointer;
-  width: 48px;
-  height: 48px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.3s ease, color 0.3s ease;
-}
-.lightbox-close:hover,
-.lightbox-nav:hover,
-.lightbox-download:hover {
-  background: var(--basalt);
-  color: #fff;
-}
-.lightbox-close {
-  top: 24px;
-  left: 24px;
-}
-.lightbox-download {
-  top: 24px;
-  left: 84px;
-}
-.lightbox-prev {
-  right: 24px;
-}
-.lightbox-next {
-  left: 24px;
-}
-body.lightbox-open {
-  overflow: hidden;
 }
 
 /* ----------------------------------------
@@ -1493,11 +1328,6 @@ body.lightbox-open {
   .discover-grid > * { width: calc(50% - 15px); }
   #search-panel { max-width: 100%; }
   .is-grid .archive-item { width: 50%; }
-  .gallery-content,
-  .is-list .installation-gallery-section .gallery-content {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px;
-  }
   /* footer zones stack */
   .footer-container { grid-template-columns: 1fr; row-gap: 32px; }
   .footer-meta { justify-self: start; }
@@ -1512,14 +1342,6 @@ body.lightbox-open {
   #search-panel { max-width: 100%; }
 
   .is-grid .archive-item { width: 100%; }
-  .gallery-content,
-  .is-list .installation-gallery-section .gallery-content {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
-  .gallery-thumb-btn img {
-    height: 150px;
-  }
   .footer-links,
   .footer-nav-groups { column-gap: 40px; }
   .site-footer { padding-top: 40px; padding-bottom: 36px; }

@@ -117,8 +117,8 @@ foreach ($detailGroups as $group) {
 // own Documents and its Events' Documents, each once, by date).
 //
 // Perf probe stages: 1 = eventsByRole (Person) / eventPeople (Org),
-// 2 = events (Person: and eventOrganizations), 3 = documents,
-// 4 = galleryTiles (4 = full run).
+// 2 = events (Person: and eventOrganizations), 3 = documents
+// (3 = full run).
 $eventGroups = [];
 $people = [];
 $organizations = [];
@@ -134,8 +134,6 @@ $events = $relations->events($item);
 $probe->stage(2, 'events', count($events));
 $documents = $sectionList(15);
 $probe->stage(3, 'documents', count($documents));
-$galleryTiles = $relations->galleryTiles($item);
-$probe->stage(4, 'galleryTiles', count($galleryTiles));
 
 // Each named role group gets an anchor id on its subsection header. On a
 // Person the distinct role names are also the hero's types line, each jumping
@@ -200,7 +198,7 @@ $partial = $this->plugin('partial');
     </div>
 </section>
 
-<?php if ($events || $documents || $galleryTiles): ?>
+<?php if ($events || $documents): ?>
 <section class="section-container" id="related-items">
     <div class="view-controls">
         <div class="view-controls-actions">
@@ -220,50 +218,8 @@ $partial = $this->plugin('partial');
             'sections' => $sections,
             'batch' => $batch,
         ]); ?>
-
-        <?php if ($galleryTiles): ?>
-        <?php if ($events || $documents): ?><hr class="group-divider"><?php endif; ?>
-        <div class="result-section installation-gallery-section">
-            <div class="result-group-header">דפדוף</div>
-            <div class="group-content gallery-content">
-                <?php foreach ($galleryTiles as $tile): ?>
-                <?php if (!$tile['thumb']) { continue; } ?>
-                <div class="gallery-item<?php echo $tile['kind'] === 'video' ? ' gallery-item-video' : ''; ?>">
-                    <button type="button" class="gallery-thumb-btn"
-                        data-lightbox-kind="<?php echo $escape($tile['kind']); ?>"
-                        data-lightbox-src="<?php echo $escape($tile['kind'] === 'video' ? $tile['embed'] : $tile['full']); ?>"
-                        <?php if ($tile['kind'] === 'image'): ?>data-lightbox-download="<?php echo $escape($tile['full']); ?>"<?php endif; ?>
-                        data-lightbox-caption="<?php echo $escape($tile['caption']); ?>">
-                        <img src="<?php echo $escape($tile['thumb']); ?>" alt="<?php echo $escape($tile['caption']); ?>">
-                        <span class="gallery-thumb-label"><?php echo $escape($tile['caption']); ?></span>
-                    </button>
-                </div>
-                <?php endforeach; ?>
-            </div>
-        </div>
-        <?php endif; ?>
     </div>
 </section>
-
-<div id="image-lightbox" class="lightbox-overlay" aria-hidden="true">
-    <button type="button" class="lightbox-close" aria-label="סגירה">
-        <i class="ph-light ph-x"></i>
-    </button>
-    <button type="button" class="lightbox-download" aria-label="הורדת תמונה">
-        <i class="ph-light ph-download-simple"></i>
-    </button>
-    <button type="button" class="lightbox-nav lightbox-prev" aria-label="תמונה קודמת">
-        <i class="ph-light ph-caret-right"></i>
-    </button>
-    <figure class="lightbox-frame">
-        <img id="lightbox-image" src="" alt="">
-        <div id="lightbox-video" class="lightbox-video" hidden></div>
-        <figcaption id="lightbox-caption"></figcaption>
-    </figure>
-    <button type="button" class="lightbox-nav lightbox-next" aria-label="תמונה הבאה">
-        <i class="ph-light ph-caret-left"></i>
-    </button>
-</div>
 <?php endif; ?>
 
 <?php if ($this->getHelperPluginManager()->has('commentForm')): ?>

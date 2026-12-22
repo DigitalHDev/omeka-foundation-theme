@@ -103,9 +103,8 @@ intermediate node between an Organization and a Document.
 |---|---|---|---|
 | Person | Events | reverse via role props | `ItemRelations::events()` / `eventsByRole()` |
 | Org | Events | reverse via 13 **and** role props | `ItemRelations::events()` / `eventsByRole()` |
-| Person/Org | Docs + Photos | Events, then reverse via 13 | `ItemRelations::relatedByTemplate()`, `galleryTiles()` |
+| Person | Docs | Events, then reverse via 13 | `ItemRelations::relatedByTemplate()` |
 | **Org** | its own Docs | reverse via `DIRECT_DOC_PROPS` (first degree, no Event) | `ItemRelations::directDocuments()` |
-| **Org** | Docs by role | `eventsByRole()`, then reverse via 13 per group | `ItemRelations::docsFromEventsByRole()` (currently unused) |
 | **Org** | all its Docs (item page "מדיה") | `directDocuments()` ∪ (`events()`, then reverse via 13), each once | `ItemRelations::orgDocuments()` |
 | Org | People | Events (13 **and** role props), then forward via role props; People only | `ItemRelations::eventPeople()`; also `linked-resources.phtml` config 18 → "People in Events" |
 | Person | Orgs | Events (role props), then forward via 13 ∪ role props; Orgs only, each once | `ItemRelations::eventOrganizations()` |
