@@ -3,6 +3,7 @@ namespace OmekaTheme\Helper;
 
 use Laminas\View\Helper\AbstractHelper;
 use Omeka\Api\Representation\AbstractResourceEntityRepresentation;
+use Omeka\Api\Representation\MediaRepresentation;
 
 /**
  * Connection lookups for the redesigned item pages: Person / Organization
@@ -609,6 +610,59 @@ class ItemRelations extends AbstractHelper
             }
         }
         return null;
+    }
+
+    /**
+     * The item's media that have an original file, in item order: the files
+     * section of a Document/Photograph page. Embeds (YouTube etc.) are left
+     * out, as they have no file.
+     *
+     * @return \Omeka\Api\Representation\MediaRepresentation[]
+     */
+    public function files(AbstractResourceEntityRepresentation $item)
+    {
+        return array_values(array_filter($item->media(), function ($media) {
+            return $media->hasOriginal();
+        }));
+    }
+
+    /**
+     * The name a file was uploaded under, from the media's source (for a file
+     * ingested by URL, the last segment of its path). '' when there is no
+     * source: the stored filename is a hash, so it is not used.
+     *
+     * Not basename(), which depends on the locale for Hebrew names.
+     *
+     * @return string
+     */
+    public function fileName(MediaRepresentation $media)
+    {
+        $source = trim((string) $media->source());
+        if (preg_match('~^https?://~i', $source)) {
+            $source = rawurldecode(preg_replace('~[?#].*$~s', '', $source));
+        }
+        return preg_match('~[^/\\\\]+$~', $source, $m) ? $m[0] : '';
+    }
+
+    /**
+     * The title a Document/Photograph page shows: the item's own title, else
+     * the name of its first file that has one, else Omeka's "[Untitled]".
+     *
+     * @return string
+     */
+    public function titleOrFileName(AbstractResourceEntityRepresentation $item)
+    {
+        $title = trim((string) $item->displayTitle(''));
+        if ($title !== '') {
+            return $title;
+        }
+        foreach ($this->files($item) as $media) {
+            $name = $this->fileName($media);
+            if ($name !== '') {
+                return $name;
+            }
+        }
+        return $item->displayTitle();
     }
 
     /**

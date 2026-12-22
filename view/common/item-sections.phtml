@@ -1,6 +1,6 @@
 <?php
 /**
- * The result sections of a Person, Organization or Event item page, in the
+ * The result sections of a Person, Organization, Event or media item page, in the
  * search-results style. Each section has its label and count in the sticky
  * .result-group-header, its first $batch cards (common/archive-item-card,
  * tagged) and, when there are more, a load-more button. The button fetches
@@ -18,8 +18,10 @@
  * sections. Empty sections are skipped.
  *
  * @var \Omeka\Api\Representation\ItemRepresentation $item
- * @var array $sections Keyed by section key (a template id), in display order:
+ * @var array $sections Keyed by section key (a template id, or 'files' on a
+ *     media page), in display order:
  *     ['label' => string, 'resources' => resource[], 'namesOnly' => bool,
+ *      'card' => optional card partial, default common/archive-item-card,
  *      'groups' => optional [index => ['label' => string,
  *                  'anchor' => string|null (heading id), 'resources' => resource[]]]]
  * @var int $batch Cards rendered up front per section, or per group.
@@ -30,12 +32,12 @@ $first = true;
 
 // One list: its first $batch cards and, when there are more, the button that
 // fetches the rest from $src.
-$renderList = function (array $resources, $src, $namesOnly) use ($escape, $partial, $batch) {
+$renderList = function (array $resources, $src, $namesOnly, $card) use ($escape, $partial, $batch) {
     $count = count($resources);
     ?>
     <div class="group-content">
         <?php foreach (array_slice($resources, 0, $batch) as $resource): ?>
-        <?php echo $partial('common/archive-item-card', [
+        <?php echo $partial($card, [
             'resource' => $resource,
             'tagged' => true,
             'namesOnly' => $namesOnly,
@@ -57,6 +59,7 @@ $renderList = function (array $resources, $src, $namesOnly) use ($escape, $parti
 <?php if (!$section['resources']) { continue; } ?>
 <?php if (!$first): ?><hr class="group-divider"><?php endif; $first = false; ?>
 <?php $src = $item->url() . '?section=' . $sectionKey; ?>
+<?php $card = isset($section['card']) ? $section['card'] : 'common/archive-item-card'; ?>
 <div class="result-section search-section">
     <div class="result-group-header"><?php echo $escape($section['label']); ?> <span class="section-count">(<?php echo count($section['resources']); ?>)</span></div>
     <?php if (!empty($section['groups'])): ?>
@@ -65,11 +68,11 @@ $renderList = function (array $resources, $src, $namesOnly) use ($escape, $parti
         <?php if ($group['label'] !== ''): ?>
         <h4 class="result-subgroup-header"<?php if ($group['anchor']): ?> id="<?php echo $escape($group['anchor']); ?>"<?php endif; ?>><?php echo $escape($group['label']); ?></h4>
         <?php endif; ?>
-        <?php $renderList($group['resources'], $src . '&group=' . $index, $section['namesOnly']); ?>
+        <?php $renderList($group['resources'], $src . '&group=' . $index, $section['namesOnly'], $card); ?>
     </div>
     <?php endforeach; ?>
     <?php else: ?>
-    <?php $renderList($section['resources'], $src, $section['namesOnly']); ?>
+    <?php $renderList($section['resources'], $src, $section['namesOnly'], $card); ?>
     <?php endif; ?>
 </div>
 <?php endforeach; ?>

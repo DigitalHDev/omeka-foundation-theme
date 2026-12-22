@@ -4,9 +4,12 @@
  * Rendered from view/omeka/site/item/show.phtml for those templates only; the
  * page chrome (header/footer) comes from view/layout/layout.phtml.
  *
- * There is no results grid: the page is the parent bar, the hero and the
- * details drawer. The "parent" here is the Event the item belongs to, shown in
- * the back-link bar above the hero.
+ * The page is the parent bar, the hero, the details drawer and, only when the
+ * item has more than one file, a section with all its files in the
+ * search-results style (common/item-sections with common/file-card). The
+ * "parent" here is the Event the item belongs to, shown in the back-link bar
+ * above the hero; the hero also shows that Event's types. The Event's credited
+ * People and Organizations are not listed here.
  *
  * @var \Omeka\Api\Representation\ItemRepresentation $item
  */
@@ -18,16 +21,37 @@ $this->htmlElement('body')->appendAttribute('class', 'item-child');
 $relations = $this->ItemRelations();
 
 // Perf probe: ?irdebug=N&probe=TOKEN (see helper/PerfProbe.php). Stages:
-//   1 = parentResource, 2 = creatorGroups (2 = full run).
+//   1 = parentResource, 2 = files (2 = full run).
 $probe = $this->PerfProbe()->begin('irdebug');
+
+// The files section renders its first $batch cards, as on the other item pages.
+$batch = 8;
+
+// "Load more" fragment: ?section=files&offset=N returns the next batch of
+// file cards only (site.js setupSectionLoadMore()).
+if ($this->params()->fromQuery('section') === 'files' && !$probe->active()) {
+    $offset = max(0, (int) $this->params()->fromQuery('offset'));
+    $cards = '';
+    foreach (array_slice($relations->files($item), $offset, $batch) as $media) {
+        $cards .= $this->partial('common/file-card', ['resource' => $media]);
+    }
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    echo $cards;
+    exit;
+}
 
 $templateId = $item->resourceTemplate() ? $item->resourceTemplate()->id() : null;
 $isPhotograph = $templateId === OmekaTheme\Helper\ItemRelations::TPL_PHOTOGRAPH;
 $typeLabel = $this->ResourceTypeLabel($item);
+// The item's title, or its file name when it has none.
+$title = $relations->titleOrFileName($item);
 
 // Document title: site - hero label - hero title (see view/layout/layout.phtml).
 $this->placeholder('documentTitle')->set(
-    'מאגר מידע קרמיקה ישראלית - ' . $typeLabel . ' - ' . $item->displayTitle()
+    'מאגר מידע קרמיקה ישראלית - ' . $typeLabel . ' - ' . $title
 );
 
 // No image of its own: fall back to the per-template placeholder. The markup
@@ -44,8 +68,11 @@ $parent = $relations->parentResource($item);
 // See ItemRelations::parentLinkTitle().
 $parentLinkTitle = $parent ? $relations->parentLinkTitle($parent) : '';
 $probe->stage(1, 'parentResource', $parent ? $parent->id() : null);
-$creatorGroups = $relations->creatorGroups($item);
-$probe->stage(2, 'creatorGroups', count($creatorGroups));
+// parentResource() may fall back to an Organization or Person.
+$parentTemplate = $parent ? $parent->resourceTemplate() : null;
+$event = $parentTemplate && $parentTemplate->id() === $relations::TPL_EVENT ? $parent : null;
+$files = $relations->files($item);
+$probe->stage(2, 'files', count($files));
 
 // Expandable "show more" details drawer. Each entry renders only when present.
 // bibo:uri is not here: the hero shows it (common/item-hero-intro).
@@ -83,14 +110,14 @@ $hasDetails = (bool) $detailRows;
     <div class="hero-visual small-thumb<?php echo $heroIsPlaceholder ? ' is-placeholder' : ''; ?>">
         <?php if ($fileLink): ?>
         <a href="<?php echo $escape($fileLink['url']); ?>" target="_blank" rel="noopener" class="hero-file-link">
-            <img src="<?php echo $escape($heroImage); ?>" alt="<?php echo $escape($item->displayTitle()); ?>">
+            <img src="<?php echo $escape($heroImage); ?>" alt="<?php echo $escape($title); ?>">
             <span class="hero-file-indicator">
                 <i class="ph-light ph-file-arrow-up"></i>
                 <span><?php echo $escape($fileLink['label']); ?></span>
             </span>
         </a>
         <?php else: ?>
-        <img src="<?php echo $escape($heroImage); ?>" alt="<?php echo $escape($item->displayTitle()); ?>">
+        <img src="<?php echo $escape($heroImage); ?>" alt="<?php echo $escape($title); ?>">
         <?php endif; ?>
     </div>
     <?php endif; ?>
@@ -104,20 +131,11 @@ $hasDetails = (bool) $detailRows;
             </a>
         </div>
         <?php endif; ?>
-        <?php echo $this->partial('common/item-hero-intro', ['item' => $item]); ?>
-
-        <?php foreach ($creatorGroups as $group): ?>
-        <div class="creators-sidebar-wrap">
-            <?php if ($group['label'] !== ''): ?>
-            <h3 class="creators-mini-header"><?php echo $escape($group['label']); ?></h3>
-            <?php endif; ?>
-            <div class="creators-link-cloud">
-                <?php foreach ($group['agents'] as $agent): ?>
-                <a href="<?php echo $escape($agent->url()); ?>"><?php echo $escape($agent->displayTitle()); ?></a>
-                <?php endforeach; ?>
-            </div>
-        </div>
-        <?php endforeach; ?>
+        <?php echo $this->partial('common/item-hero-intro', [
+            'item' => $item,
+            'title' => $title,
+            'event' => $event,
+        ]); ?>
 
         <?php if ($hasDetails): ?>
         <div id="item-details-drawer" class="details-closed">
@@ -135,11 +153,41 @@ $hasDetails = (bool) $detailRows;
     </div>
 </section>
 
+<?php if (count($files) > 1): ?>
+<hr class="group-divider">
+
+<section class="section-container" id="item-files">
+    <div class="view-controls">
+        <div class="view-controls-actions">
+            <div class="switcher-buttons">
+                <button id="grid-view-btn" class="active" aria-label="תצוגת רשת"><i class="ph-light ph-squares-four"></i></button>
+                <button id="list-view-btn" aria-label="תצוגת רשימה"><i class="ph-light ph-list"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="results-container" class="is-grid search-sections">
+        <?php echo $this->partial('common/item-sections', [
+            'item' => $item,
+            'sections' => [
+                'files' => [
+                    'label' => 'קבצים',
+                    'resources' => $files,
+                    'namesOnly' => false,
+                    'card' => 'common/file-card',
+                ],
+            ],
+            'batch' => $batch,
+        ]); ?>
+    </div>
+</section>
+<?php endif; ?>
+
 <?php if ($this->getHelperPluginManager()->has('commentForm')): ?>
 <section class="section-container item-feedback-section">
     <div class="item-feedback-card">
         <p class="item-feedback-kicker">חסר לנו מידע?</p>
-        <p class="item-feedback-copy">אם יש לכם פרטים נוספים, הקשרים או תיקונים לגבי &ldquo;<?php echo $escape($item->displayTitle()); ?>&rdquo;, נשמח לשמוע מכם.</p>
+        <p class="item-feedback-copy">אם יש לכם פרטים נוספים, הקשרים או תיקונים לגבי &ldquo;<?php echo $escape($title); ?>&rdquo;, נשמח לשמוע מכם.</p>
         <div class="item-feedback-form">
             <?php echo $this->commentForm($item); ?>
         </div>

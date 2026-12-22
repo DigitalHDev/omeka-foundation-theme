@@ -264,7 +264,8 @@
     /* ------------------------------------------------------------------ *
      * Search results and item pages: per-section "load more". Each
      * button fetches the section's next batch (?section=<tpl>&offset=N,
-     * rendered by browse.phtml, item-person-org.phtml or item-event.phtml)
+     * rendered by browse.phtml, item-person-org.phtml or item-event.phtml;
+     * ?section=files on item-document.phtml)
      * and appends the cards to its section - or, for a Person's Events, to
      * its role group (&group=<index>).
      * ------------------------------------------------------------------ */

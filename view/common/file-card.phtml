@@ -1,0 +1,25 @@
+<?php
+/**
+ * One file of a Document/Photograph, as an `.archive-item` card: thumbnail and
+ * name, the whole card a link that opens the original file in a new tab. The
+ * name is the media's own title, else its file name
+ * (ItemRelations::fileName()). Used by common/item-sections for the files
+ * section of common/item-document.
+ *
+ * @var \Omeka\Api\Representation\MediaRepresentation $resource
+ */
+$escape = $this->plugin('escapeHtml');
+$name = trim((string) $resource->title())
+    ?: $this->ItemRelations()->fileName($resource)
+    ?: $resource->displayTitle();
+?>
+<div class="archive-item file-card">
+    <a href="<?php echo $escape($resource->originalUrl()); ?>" target="_blank" rel="noopener" class="item-link">
+        <div class="item-visual"><img src="<?php echo $escape($resource->thumbnailDisplayUrl('medium')); ?>" alt=""></div>
+        <div class="item-metadata">
+            <div class="meta-col title-col">
+                <h4 class="item-name"><?php echo $escape($name); ?></h4>
+            </div>
+        </div>
+    </a>
+</div>

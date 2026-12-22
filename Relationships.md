@@ -118,10 +118,11 @@ intermediate node between an Organization and a Document.
 | Event | its People, by role | forward via role props | `ItemRelations::creatorGroups()` |
 | Event | its Orgs, by role | forward via role props | `ItemRelations::creatorGroups()` |
 | Event | its Orgs / its People (item page sections) | forward via 13 (Orgs only) ∪ forward via role props, each once | `ItemRelations::eventAgents()` |
-| Doc/Photo | its People, by role | parent Event, then forward via role props | `ItemRelations::creatorGroups()` |
+| Doc/Photo | its People, by role (cards' participants column) | parent Event, then forward via role props | `ItemRelations::creatorGroups()` |
+| Doc/Photo | its Event's types (media page hero) | parent Event, then its `dcterms:type` and `cidoc:P19i_was_made_for` | `item-document.phtml` → `item-hero-intro.phtml` |
 | Event | Docs + Photos | reverse via 13, both templates merged | `ItemRelations::relatedDocsAndPhotos()` |
 
-The last six rows feed the item-child item pages (`view/common/item-document.phtml`,
+The last seven rows feed the item-child item pages (`view/common/item-document.phtml`,
 `view/common/item-event.phtml`) — see **Item show pages** in `CLAUDE.md`. They introduce no
 new edges: `parentResource()` walks the existing Doc/Photo → Event and Event → Org edges
 forwards, and `creatorGroups()` / `eventAgents()` walk the existing Event → Agent role edges

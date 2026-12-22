@@ -966,6 +966,12 @@ body:not(.item) #results-container.is-grid {
    participants 45%. */
 .is-list .archive-item.is-linked-card .item-link { grid-template-columns: auto 45fr 10fr 45fr; }
 
+/* A file of a media item (common/file-card): list view is thumbnail and name.
+   File names can be long unbroken strings. */
+.is-list .archive-item.file-card .item-link { grid-template-columns: auto 1fr; }
+.file-card .item-name,
+.item-child .hero-title { overflow-wrap: anywhere; }
+
 /* ----------------------------------------
    GROUPED RESULTS HEADERS
 ---------------------------------------- */
@@ -1102,6 +1108,8 @@ body:not(.item) #results-container.is-grid {
   gap: 8px;
   align-items: center;
 }
+/* A media page's second line, its Event's types: close to the first. */
+.hero-anchors + .hero-anchors { margin-top: -24px; }
 .hero-anchor-link {
   display: inline-flex;
   text-decoration: none;

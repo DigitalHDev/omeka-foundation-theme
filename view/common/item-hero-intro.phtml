@@ -5,7 +5,7 @@
  *
  *   label        the singular type (ResourceTypeLabel::single()): ארגון,
  *                אירוע, א.נשים, מדיה (צילום for a Photograph)
- *   title        displayTitle()
+ *   title        $title if given, else displayTitle()
  *   dates        Event: dcterms:date. Person: ceramic:birthDate, and with a
  *                ceramic:deathDate "birth - death"; birth alone is "נ׳ birth".
  *                Organizations and media: none.
@@ -13,6 +13,8 @@
  *                Event: dcterms:type, then cidoc:P19i_was_made_for (domain).
  *                Person: the roles the page's Events credit them under, each
  *                linking to its section ($roleAnchors).
+ *   event types  media only, when $event is given: a second line with that
+ *                Event's types, as on its own page
  *   description  dcterms:description
  *   links        bibo:uri, under the heading קישורים חיצוניים
  *
@@ -20,19 +22,23 @@
  *
  * Params:
  *   item         ItemRepresentation
+ *   title        optional title to show instead of displayTitle()
+ *   event        optional, media only: the Event the item belongs to
  *   roleAnchors  People only: [['label' => role, 'href' => '#event-group-N'], …]
  *
  * @var \Omeka\Api\Representation\ItemRepresentation $item
  */
 $escape = $this->plugin('escapeHtml');
 $roleAnchors = isset($roleAnchors) ? $roleAnchors : [];
+$title = isset($title) ? $title : $item->displayTitle();
+$event = isset($event) ? $event : null;
 $templateId = $item->resourceTemplate() ? $item->resourceTemplate()->id() : null;
 
 // Distinct, non-empty string values of one or more properties, in order.
-$strings = function (array $terms) use ($item) {
+$strings = function ($resource, array $terms) {
     $out = [];
     foreach ($terms as $term) {
-        foreach ((array) $item->value($term, ['all' => true]) as $value) {
+        foreach ((array) $resource->value($term, ['all' => true]) as $value) {
             $text = trim((string) $value);
             if ($text !== '' && !in_array($text, $out, true)) {
                 $out[] = $text;
@@ -57,17 +63,21 @@ if ($templateId === 16) {
     }
 }
 
-// Each type: ['label' => text, 'href' => anchor or null].
-$types = [];
+// Lines of types; each type: ['label' => text, 'href' => anchor or null].
+$eventTerms = ['dcterms:type', 'cidoc:P19i_was_made_for'];
+$plainTypes = function (array $texts) {
+    return array_map(function ($text) {
+        return ['label' => $text, 'href' => null];
+    }, $texts);
+};
+$typeLines = [];
 if ($templateId === 17) {
-    $types = $roleAnchors;
+    $typeLines[] = $roleAnchors;
 } else {
-    $terms = $templateId === 16
-        ? ['dcterms:type', 'cidoc:P19i_was_made_for']
-        : ['dcterms:type'];
-    foreach ($strings($terms) as $text) {
-        $types[] = ['label' => $text, 'href' => null];
-    }
+    $typeLines[] = $plainTypes($strings($item, $templateId === 16 ? $eventTerms : ['dcterms:type']));
+}
+if ($event) {
+    $typeLines[] = $plainTypes($strings($event, $eventTerms));
 }
 
 $description = $item->value('dcterms:description');
@@ -77,11 +87,11 @@ $label = $this->plugin('ResourceTypeLabel')->single($item);
 <?php if ($label): ?>
 <p class="hero-label"><?php echo $escape($label); ?></p>
 <?php endif; ?>
-<h1 class="hero-title"><?php echo $escape($item->displayTitle()); ?></h1>
+<h1 class="hero-title"><?php echo $escape($title); ?></h1>
 <?php if ($dates !== ''): ?>
 <p class="hero-dates"><?php echo $escape($dates); ?></p>
 <?php endif; ?>
-<?php if ($types): ?>
+<?php foreach (array_filter($typeLines) as $types): ?>
 <p class="hero-anchors">
     <?php foreach ($types as $i => $type): ?>
     <?php if ($i > 0): ?><span class="hero-anchor-sep">/</span><?php endif; ?>
@@ -92,7 +102,7 @@ $label = $this->plugin('ResourceTypeLabel')->single($item);
     <?php endif; ?>
     <?php endforeach; ?>
 </p>
-<?php endif; ?>
+<?php endforeach; ?>
 <?php if ($description): ?>
 <div class="hero-description">
     <p><?php echo $escape((string) $description); ?></p>

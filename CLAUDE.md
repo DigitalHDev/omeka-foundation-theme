@@ -104,10 +104,10 @@ them, so there is no ambiguity, but the stage numbers mean different things per 
 |---|---|---|
 | `item-person-org.phtml` | 17, 18 | 1 = eventsByRole (Person) / eventPeople (Org), 2 = events (Person: and eventOrganizations), 3 = documents |
 | `item-event.phtml` | 16 | 1 = parentResource, 2 = creatorGroups, 3 = eventAgents (orgs and people), 4 = relatedDocsAndPhotos |
-| `item-document.phtml` | 15, 20 | 1 = parentResource, 2 = creatorGroups |
+| `item-document.phtml` | 15, 20 | 1 = parentResource, 2 = files |
 
 Stage 2 is the useful one in each: on a Person/Org it brackets the reverse role-property
-traversal, and on an Event/Document it brackets `creatorGroups()`, whose cost is the
+traversal, and on an Event it brackets `creatorGroups()`, whose cost is the
 lazy-loading of each credited resource rather than queries of its own.
 
 The dump prints each stage twice — template-relative and request-relative — so bootstrap
@@ -289,7 +289,11 @@ drawer and the `commentForm` feedback card. Person/Org and Event pages add a res
 grid with a grid/list switcher: a Person gets their Organizations, Events and
 Documents, an Organization its Events, People and Documents, an Event its
 Organizations, People and the Documents and Photographs that reference it.
-**A Document/Photograph page has no results grid** — it ends after the details drawer.
+**A Document/Photograph page** has a single section, קבצים, and only when the item has more
+than one file (`ItemRelations::files()`, media with an original file): all its files, the
+hero's included, in the same section style, 8 at a time (`?section=files&offset=N`). Each is
+a `view/common/file-card.phtml` card (thumbnail; the media's title, else its file name) that
+opens the original file in a new tab. The page does not list the Event's credited Agents.
 
 ### Hero intro
 
@@ -300,14 +304,15 @@ content:
 | Line | Content |
 |---|---|
 | `.hero-label` | `ResourceTypeLabel::single()`: ארגון / אירוע / א.נשים / מדיה (צילום) |
-| `.hero-title` | `displayTitle()` |
+| `.hero-title` | `displayTitle()`; on a media page `ItemRelations::titleOrFileName()`: an untitled item shows its first file's uploaded name (`fileName()`) |
 | `.hero-dates` | Event: `dcterms:date`. Person: `ceramic:birthDate - ceramic:deathDate`; birth alone `נ׳ <birth>`, death alone `נפ׳ <death>`. Orgs and media: none |
-| `.hero-anchors` | joined by ` / `. Org and media: `dcterms:type`. Event: `dcterms:type` then `cidoc:P19i_was_made_for`. Person: their role names, each linking to its `#event-group-N` subsection |
+| `.hero-anchors` | joined by ` / `. Org and media: `dcterms:type`; media related to an Event get a second `.hero-anchors` line with that Event's types. Event: `dcterms:type` then `cidoc:P19i_was_made_for`. Person: their role names, each linking to its `#event-group-N` subsection |
 | `.hero-description` | `dcterms:description` |
 | `.hero-external-links` | `bibo:uri`, headed קישורים חיצוניים |
 
 `bibo:uri` is therefore not in any details drawer. The parent bar (child pages) sits
-above the partial; the creators cloud and the details drawer follow it, per template.
+above the partial; the creators cloud (Event pages only) and the details drawer follow it,
+per template.
 
 ### Thumbnail titles and the shared card
 
@@ -464,7 +469,8 @@ holds only שמות נוספים (`dcterms:alternative`) and קישורים לז
 The section markup — header with count, first batch of tagged cards, load-more button —
 is one shared partial, `view/common/item-sections.phtml` (params `item`, `sections`
 keyed by template id with `label` / `resources` / `namesOnly` and optional `groups`, and
-`batch`), used by the Person, Organization and Event pages. Each page answers its own `?section=&offset=` fragment,
+`batch`; a section's optional `card` names another card partial), used by the Person,
+Organization, Event and media pages. Each page answers its own `?section=&offset=` fragment,
 since only it knows how to compute one section's list.
 
 An **Event** page has the same kind of sections below the hero,
@@ -510,11 +516,11 @@ chip will be shown, and `name` stays the plain display title for list view).
 `ItemRelations::ROLE_PROPS` take an *Agent* — template 17 or 18 — so `creatorGroups()`
 returns both, People first then Orgs within each role group, with no visual distinction.
 Its groups are ordered יוצר.ת (`ceramic:creator` 501), אוצר.ת (`ceramic:curator` 502), then
-the other roles by label, ascending — on the Event page and on a Document/Photograph page,
-which borrows its Event's groups. A Person/Org page's `eventsByRole()` keeps the
+the other roles by label, ascending. For a Document/Photograph it returns its Event's groups,
+which only the cards' participants column uses. A Person/Org page's `eventsByRole()` keeps the
 `ROLE_PROPS` order.
-Its group key is therefore **`agents`**, not `people`; both call sites
-(`item-event.phtml`, `item-document.phtml`) iterate `$group['agents']`. Symmetrically,
+Its group key is therefore **`agents`**, not `people`; `item-event.phtml`
+iterates `$group['agents']`. Symmetrically,
 `eventsByRole()` groups an Organization's Events by role the way a Person's already were,
 with the `dcterms:relation` (affiliation) Events kept as one leading *unlabeled* group and
 never duplicated into a role group. See `Relationships.md` §2–§4.
