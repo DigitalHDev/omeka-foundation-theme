@@ -613,6 +613,18 @@ class ItemRelations extends AbstractHelper
     }
 
     /**
+     * Whether a Document is marked as not available for viewing: it has any
+     * value in dcterms:accessRights, whatever the text. Documents (15) only.
+     *
+     * @return bool
+     */
+    public function isUnavailable(AbstractResourceEntityRepresentation $item)
+    {
+        return $this->templateId($item) === self::TPL_DOCUMENT
+            && $item->value('dcterms:accessRights') !== null;
+    }
+
+    /**
      * The item's media that have an original file, in item order: the files
      * section of a Document/Photograph page. Embeds (YouTube etc.) are left
      * out, as they have no file.

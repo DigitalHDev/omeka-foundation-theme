@@ -15,6 +15,7 @@
  *                linking to its section ($roleAnchors).
  *   event types  media only, when $event is given: a second line with that
  *                Event's types, as on its own page
+ *   unavailable  a note that the item cannot be viewed, when $unavailable
  *   description  dcterms:description
  *   links        bibo:uri, under the heading קישורים חיצוניים
  *
@@ -24,6 +25,7 @@
  *   item         ItemRepresentation
  *   title        optional title to show instead of displayTitle()
  *   event        optional, media only: the Event the item belongs to
+ *   unavailable  optional, default false (ItemRelations::isUnavailable())
  *   roleAnchors  People only: [['label' => role, 'href' => '#event-group-N'], …]
  *
  * @var \Omeka\Api\Representation\ItemRepresentation $item
@@ -32,6 +34,7 @@ $escape = $this->plugin('escapeHtml');
 $roleAnchors = isset($roleAnchors) ? $roleAnchors : [];
 $title = isset($title) ? $title : $item->displayTitle();
 $event = isset($event) ? $event : null;
+$unavailable = !empty($unavailable);
 $templateId = $item->resourceTemplate() ? $item->resourceTemplate()->id() : null;
 
 // Distinct, non-empty string values of one or more properties, in order.
@@ -103,6 +106,9 @@ $label = $this->plugin('ResourceTypeLabel')->single($item);
     <?php endforeach; ?>
 </p>
 <?php endforeach; ?>
+<?php if ($unavailable): ?>
+<p class="unavailable-note">הפריט אינו זמין כרגע לצפייה</p>
+<?php endif; ?>
 <?php if ($description): ?>
 <div class="hero-description">
     <p><?php echo $escape((string) $description); ?></p>

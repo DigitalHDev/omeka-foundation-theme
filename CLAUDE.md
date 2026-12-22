@@ -295,6 +295,13 @@ hero's included, in the same section style, 8 at a time (`?section=files&offset=
 a `view/common/file-card.phtml` card (thumbnail; the media's title, else its file name) that
 opens the original file in a new tab. The page does not list the Event's credited Agents.
 
+**An unavailable Document** is one (template 15 only) with any `dcterms:accessRights` value,
+whatever its text (`ItemRelations::isUnavailable()`). Its page gets the body class
+`is-unavailable` (muted hero, gray image under an orange gradient) and the note
+הפריט אינו זמין כרגע לצפייה, and prints no link to its files: no hero link, no קבצים section,
+and an empty `?section=files` fragment. `bibo:uri` links still show, and cards elsewhere are
+unchanged. This is display only: the files themselves stay public at their URLs.
+
 ### Hero intro
 
 The top of every item hero is one shared partial, `view/common/item-hero-intro.phtml`
@@ -307,6 +314,7 @@ content:
 | `.hero-title` | `displayTitle()`; on a media page `ItemRelations::titleOrFileName()`: an untitled item shows its first file's uploaded name (`fileName()`) |
 | `.hero-dates` | Event: `dcterms:date`. Person: `ceramic:birthDate - ceramic:deathDate`; birth alone `נ׳ <birth>`, death alone `נפ׳ <death>`. Orgs and media: none |
 | `.hero-anchors` | joined by ` / `. Org and media: `dcterms:type`; media related to an Event get a second `.hero-anchors` line with that Event's types. Event: `dcterms:type` then `cidoc:P19i_was_made_for`. Person: their role names, each linking to its `#event-group-N` subsection |
+| `.unavailable-note` | an unavailable Document only |
 | `.hero-description` | `dcterms:description` |
 | `.hero-external-links` | `bibo:uri`, headed קישורים חיצוניים |
 

@@ -11,14 +11,19 @@
  * above the hero; the hero also shows that Event's types. The Event's credited
  * People and Organizations are not listed here.
  *
+ * A Document with any dcterms:accessRights value is "unavailable"
+ * (ItemRelations::isUnavailable()): the hero is muted, a note says so, and the
+ * page has no links to its files - no hero link, no files section.
+ *
  * @var \Omeka\Api\Representation\ItemRepresentation $item
  */
 $escape = $this->plugin('escapeHtml');
+$relations = $this->ItemRelations();
+$unavailable = $relations->isUnavailable($item);
+
 // Not "item": .item .item-hero-grid / .item .hero-title in site.css restyle the
 // full-size hero, which the condensed child layout must not inherit.
-$this->htmlElement('body')->appendAttribute('class', 'item-child');
-
-$relations = $this->ItemRelations();
+$this->htmlElement('body')->appendAttribute('class', $unavailable ? 'item-child is-unavailable' : 'item-child');
 
 // Perf probe: ?irdebug=N&probe=TOKEN (see helper/PerfProbe.php). Stages:
 //   1 = parentResource, 2 = files (2 = full run).
@@ -32,7 +37,8 @@ $batch = 8;
 if ($this->params()->fromQuery('section') === 'files' && !$probe->active()) {
     $offset = max(0, (int) $this->params()->fromQuery('offset'));
     $cards = '';
-    foreach (array_slice($relations->files($item), $offset, $batch) as $media) {
+    $files = $unavailable ? [] : $relations->files($item);
+    foreach (array_slice($files, $offset, $batch) as $media) {
         $cards .= $this->partial('common/file-card', ['resource' => $media]);
     }
     while (ob_get_level()) {
@@ -60,7 +66,7 @@ $this->placeholder('documentTitle')->set(
 $heroImage = $item->thumbnailDisplayUrl('large');
 $heroIsPlaceholder = !$heroImage;
 $heroImage = $heroImage ?: $this->ResourcePlaceholder($item);
-$fileLink = $relations->primaryFileLink($item);
+$fileLink = $unavailable ? null : $relations->primaryFileLink($item);
 
 $parent = $relations->parentResource($item);
 // Back-link text: names the page it leads to - an Event by its type, title,
@@ -71,7 +77,7 @@ $probe->stage(1, 'parentResource', $parent ? $parent->id() : null);
 // parentResource() may fall back to an Organization or Person.
 $parentTemplate = $parent ? $parent->resourceTemplate() : null;
 $event = $parentTemplate && $parentTemplate->id() === $relations::TPL_EVENT ? $parent : null;
-$files = $relations->files($item);
+$files = $unavailable ? [] : $relations->files($item);
 $probe->stage(2, 'files', count($files));
 
 // Expandable "show more" details drawer. Each entry renders only when present.
@@ -116,6 +122,10 @@ $hasDetails = (bool) $detailRows;
                 <span><?php echo $escape($fileLink['label']); ?></span>
             </span>
         </a>
+        <?php elseif ($unavailable): ?>
+        <div class="hero-file-link">
+            <img src="<?php echo $escape($heroImage); ?>" alt="<?php echo $escape($title); ?>">
+        </div>
         <?php else: ?>
         <img src="<?php echo $escape($heroImage); ?>" alt="<?php echo $escape($title); ?>">
         <?php endif; ?>
@@ -135,6 +145,7 @@ $hasDetails = (bool) $detailRows;
             'item' => $item,
             'title' => $title,
             'event' => $event,
+            'unavailable' => $unavailable,
         ]); ?>
 
         <?php if ($hasDetails): ?>

@@ -1483,6 +1483,41 @@ body:not(.item) #results-container.is-grid {
   transform: translateY(0);
 }
 
+/* Unavailable Document (any dcterms:accessRights value): the image is
+   desaturated and dimmed under an orange gradient, and the hero text muted.
+   .hero-file-link is a plain div here, with no link to the file. */
+.unavailable-note {
+  font-family: var(--font-frank);
+  font-style: italic;
+  font-size: var(--type-small);
+  color: var(--basalt);
+  opacity: 0.55;
+  margin: 0 0 16px;
+}
+body.is-unavailable .hero-visual img {
+  filter: grayscale(1) contrast(0.92) brightness(1.04);
+  opacity: 0.55;
+}
+body.is-unavailable .small-thumb .hero-file-link {
+  pointer-events: none;
+}
+body.is-unavailable .small-thumb .hero-file-link::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(to top, rgba(236, 70, 2, 0.34) 0%, rgba(236, 70, 2, 0) 60%);
+}
+body.is-unavailable .hero-label,
+body.is-unavailable .hero-title,
+body.is-unavailable .hero-anchors,
+body.is-unavailable .hero-description {
+  opacity: 0.45;
+}
+body.is-unavailable .hero-label {
+  color: var(--basalt);
+}
+
 .creators-sidebar-wrap {
     margin: 20px 0 30px 0;
     padding: 20px 0;
