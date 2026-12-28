@@ -557,7 +557,7 @@ which AdvancedSearch/Reference cannot facet across.
 | ארגונים (18) | שנים and תחום through the Org's Events; סוג ארגון = own `dcterms:type` (custom vocab #3) |
 | אירועים (16) | שנים, תחום and סוג אירוע (`dcterms:type`, custom vocab #8) — all the Event's own |
 | א.נשים (17) | שנים and תחום through their Events; תפקיד = the role properties (`ROLE_PROPS`) under which an Event credits them, labelled by the Event template's alternate labels, plus **אחר** for People holding no role |
-| מדיה (15) | שנים (own date, else the related Events' dates); סוג מדיה = הזמנה / קטלוג / עיתונות (`MEDIA_KINDS`, exact `dcterms:type` match) + **אחר** for every other type or none; שיוך = the template of the `dcterms:relation` target (ארגונים / אירועים / א.נשים) |
+| מדיה (15) | שנים (own date, else the related Events' dates); סוגי מדיה = own `dcterms:type`, every value present + **חסר סוג** for none; שיוך = the template of the `dcterms:relation` target (ארגונים / אירועים / א.נשים) |
 
 An Org's Events are those that point at it via `dcterms:relation` **or** a role property
 (as `ItemRelations::events()`), in both modes. Each column is matched on its own: an Agent
@@ -645,8 +645,8 @@ shown as the last checkbox in its column and OR'd with the other values:
 - `domains[]=none` (ללא תחום) — Events with no domain; Documents none of whose related Events
   has a domain, including Documents related to no Event (a Document related to one Event with
   a domain and one without does **not** match); People/Orgs linked to no Event with a domain.
-- `kinds[]=none` — items with none of the column's listed values: for Orgs/Events every type
-  present, so "no type" (ללא סוג); for Documents every type but `MEDIA_KINDS` (אחר).
+- `kinds[]=none` (חסר סוג) — items with none of the column's listed values. Every type present
+  is listed, for Orgs, Events and Documents alike, so this means "no type".
 - `roles[]=none` (אחר) — People credited by no Event under any role property.
 
 The decade list itself comes from Events and Documents only; Photographs are left out because

@@ -19,7 +19,7 @@ use Laminas\View\Helper\AbstractHelper;
  *       Organizations (18): decade, domain, org type (dcterms:type, vocab #3)
  *       Events (16)       : decade, domain, event type (dcterms:type, vocab #8)
  *       People (17)       : decade, domain, role in Events (ROLE_PROPS)
- *       Documents (15)    : decade, media type (MEDIA_KINDS), פורסם על ידי (template
+ *       Documents (15)    : decade, media type (dcterms:type), פורסם על ידי (template
  *                           of the dcterms:relation target: Org/Event/Person)
  *     The mode is fixed when the request is parsed, so the facet counts (which
  *     swap the state, see resolveWith()) cannot flip it.
@@ -64,9 +64,8 @@ use Laminas\View\Helper\AbstractHelper;
  *   - domains[]=none : Events with no domain; Documents none of whose related
  *                      Events has a domain; People/Orgs linked to no Event with
  *                      a domain.
- *   - kinds[]=none   : items with none of the column's listed types - for
- *                      Orgs/Events every type present, so "no type" (חסר סוג);
- *                      for Documents every type but MEDIA_KINDS (אחר).
+ *   - kinds[]=none   : items with none of the column's listed types. Every type
+ *                      present is listed, so this is "no type" (חסר סוג).
  *   - roles[]=none   : People holding no role in any Event (אחר).
  *
  * Results are shown in one section per selected content type, in the
@@ -96,9 +95,6 @@ class FacetedSearch extends AbstractHelper
      * Organization). Exact mirror of ItemRelations::ROLE_PROPS - keep in sync.
      */
     const ROLE_PROPS = [501, 502, 512, 518, 511, 514, 503, 500, 506, 504];
-
-    /** Document types with their own entry in the media-type column; the rest are "other". */
-    const MEDIA_KINDS = ['הזמנה', 'קטלוג', 'עיתונות'];
 
     /** Relation-target templates of the Documents' פורסם על ידי column, in content-type order. */
     const LINK_TEMPLATES = [self::TPL_ORGANIZATION, self::TPL_EVENT, self::TPL_PERSON];
@@ -743,15 +739,9 @@ class FacetedSearch extends AbstractHelper
         return $this->scalarIds($query);
     }
 
-    /**
-     * The values listed in a template's type column: Documents the fixed
-     * MEDIA_KINDS, Orgs/Events every dcterms:type value present.
-     */
+    /** The values listed in a template's type column: every dcterms:type value present. */
     protected function kindValues(int $tpl): array
     {
-        if ($tpl === self::TPL_DOCUMENT) {
-            return self::MEDIA_KINDS;
-        }
         if (!isset($this->kindValueCache[$tpl])) {
             $this->kindValueCache[$tpl] = array_map('strval', $this->referenceValues(self::PROP_TYPE, [$tpl]));
         }
@@ -1218,7 +1208,7 @@ class FacetedSearch extends AbstractHelper
 
     /**
      * List-mode type column (org type, event type or media type), then the
-     * NONE entry: "חסר סוג" for Orgs/Events, "אחר" for Documents.
+     * NONE entry, "חסר סוג".
      */
     protected function kindFacets(int $tpl): array
     {
@@ -1233,7 +1223,7 @@ class FacetedSearch extends AbstractHelper
         }
         $entries[] = $this->facetEntry(
             self::NONE,
-            $tpl === self::TPL_DOCUMENT ? self::LABEL_OTHER : self::LABEL_NO_KIND,
+            self::LABEL_NO_KIND,
             count($this->resolveWith(['kinds' => [], 'noKind' => true])),
             $this->noKind
         );
