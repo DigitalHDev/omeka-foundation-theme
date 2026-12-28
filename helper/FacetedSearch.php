@@ -19,7 +19,7 @@ use Laminas\View\Helper\AbstractHelper;
  *       Organizations (18): decade, domain, org type (dcterms:type, vocab #3)
  *       Events (16)       : decade, domain, event type (dcterms:type, vocab #8)
  *       People (17)       : decade, domain, role in Events (ROLE_PROPS)
- *       Documents (15)    : decade, media type (MEDIA_KINDS), שיוך (template
+ *       Documents (15)    : decade, media type (MEDIA_KINDS), פורסם על ידי (template
  *                           of the dcterms:relation target: Org/Event/Person)
  *     The mode is fixed when the request is parsed, so the facet counts (which
  *     swap the state, see resolveWith()) cannot flip it.
@@ -65,7 +65,7 @@ use Laminas\View\Helper\AbstractHelper;
  *                      Events has a domain; People/Orgs linked to no Event with
  *                      a domain.
  *   - kinds[]=none   : items with none of the column's listed types - for
- *                      Orgs/Events every type present, so "no type" (ללא סוג);
+ *                      Orgs/Events every type present, so "no type" (חסר סוג);
  *                      for Documents every type but MEDIA_KINDS (אחר).
  *   - roles[]=none   : People holding no role in any Event (אחר).
  *
@@ -100,7 +100,7 @@ class FacetedSearch extends AbstractHelper
     /** Document types with their own entry in the media-type column; the rest are "other". */
     const MEDIA_KINDS = ['הזמנה', 'קטלוג', 'עיתונות'];
 
-    /** Relation-target templates of the Documents' שיוך column, in content-type order. */
+    /** Relation-target templates of the Documents' פורסם על ידי column, in content-type order. */
     const LINK_TEMPLATES = [self::TPL_ORGANIZATION, self::TPL_EVENT, self::TPL_PERSON];
 
     /** Param value of the "none" entries. */
@@ -110,17 +110,10 @@ class FacetedSearch extends AbstractHelper
     const RELATION_BATCH = 50;
 
     /** Labels of the NONE entries. */
-    const LABEL_UNDATED = 'ללא תאריך';
-    const LABEL_NO_DOMAIN = 'ללא תחום';
-    const LABEL_NO_KIND = 'ללא סוג';
+    const LABEL_UNDATED = 'חסר תאריך';
+    const LABEL_NO_DOMAIN = 'חסר תחום';
+    const LABEL_NO_KIND = 'חסר סוג';
     const LABEL_OTHER = 'אחר';
-
-    /** Labels of the NONE entries on the Organizations list page, by default label. */
-    const ORG_NONE_LABELS = [
-        self::LABEL_UNDATED => 'חסר תאריך',
-        self::LABEL_NO_DOMAIN => 'חסר תחום',
-        self::LABEL_NO_KIND => 'חסר סוג',
-    ];
 
     /** Cards per section on first render and per "load more" click. */
     const SECTION_BATCH = 8;
@@ -1072,35 +1065,26 @@ class FacetedSearch extends AbstractHelper
                 $this->column('domains', 'תחום', $this->domainFacets(), !$this->domainColumnsEnabled()),
             ];
         }
-        $decadesTitle = $tpl === self::TPL_ORGANIZATION ? 'פעילוּת בשנים' : 'שנים';
-        $columns = [$this->column('decades', $decadesTitle, $this->decadeFacets())];
+        $columns = [$this->column('decades', 'פעילוּת בשנים', $this->decadeFacets())];
         switch ($tpl) {
             case self::TPL_ORGANIZATION:
                 $columns[] = $this->column('domains', 'תחומי אירועים', $this->domainFacets());
                 $columns[] = $this->column('kinds', 'סוגי ארגונים', $this->kindFacets($tpl));
                 break;
             case self::TPL_EVENT:
-                $columns[] = $this->column('domains', 'תחום', $this->domainFacets());
-                $columns[] = $this->column('kinds', 'סוג אירוע', $this->kindFacets($tpl));
+                $columns[] = $this->column('domains', 'תחומי אירועים', $this->domainFacets());
+                $columns[] = $this->column('kinds', 'סוגי אירועים', $this->kindFacets($tpl));
                 break;
             case self::TPL_PERSON:
-                $columns[] = $this->column('domains', 'תחום', $this->domainFacets());
-                $columns[] = $this->column('roles', 'תפקיד', $this->roleFacets());
+                $columns[] = $this->column('domains', 'תחומי אירועים', $this->domainFacets());
+                $columns[] = $this->column('roles', 'סוגי תפקידים', $this->roleFacets());
                 break;
             case self::TPL_DOCUMENT:
-                $columns[] = $this->column('kinds', 'סוג מדיה', $this->kindFacets($tpl));
-                $columns[] = $this->column('links', 'שיוך', $this->linkFacets());
+                $columns[] = $this->column('kinds', 'סוגי מדיה', $this->kindFacets($tpl));
+                $columns[] = $this->column('links', 'פורסם על ידי', $this->linkFacets());
                 break;
         }
         return $this->columnList = $columns;
-    }
-
-    /** A NONE entry's label: the Organizations list page has its own wording. */
-    protected function noneLabel(string $default): string
-    {
-        return $this->singleTpl === self::TPL_ORGANIZATION
-            ? self::ORG_NONE_LABELS[$default]
-            : $default;
     }
 
     protected function column(string $name, string $title, array $entries, bool $disabled = false): array
@@ -1186,7 +1170,7 @@ class FacetedSearch extends AbstractHelper
         }
         $entries[] = $this->facetEntry(
             self::NONE,
-            $this->noneLabel(self::LABEL_UNDATED),
+            self::LABEL_UNDATED,
             count($this->resolveWith(['decades' => [], 'undated' => true])),
             $this->undated
         );
@@ -1225,7 +1209,7 @@ class FacetedSearch extends AbstractHelper
         }
         $entries[] = $this->facetEntry(
             self::NONE,
-            $this->noneLabel(self::LABEL_NO_DOMAIN),
+            self::LABEL_NO_DOMAIN,
             count($this->resolveWith(['types' => $types, 'domains' => [], 'noDomain' => true])),
             $this->noDomain
         );
@@ -1234,7 +1218,7 @@ class FacetedSearch extends AbstractHelper
 
     /**
      * List-mode type column (org type, event type or media type), then the
-     * NONE entry: "חסר סוג" for Orgs, "ללא סוג" for Events, "אחר" for Documents.
+     * NONE entry: "חסר סוג" for Orgs/Events, "אחר" for Documents.
      */
     protected function kindFacets(int $tpl): array
     {
@@ -1249,7 +1233,7 @@ class FacetedSearch extends AbstractHelper
         }
         $entries[] = $this->facetEntry(
             self::NONE,
-            $tpl === self::TPL_DOCUMENT ? self::LABEL_OTHER : $this->noneLabel(self::LABEL_NO_KIND),
+            $tpl === self::TPL_DOCUMENT ? self::LABEL_OTHER : self::LABEL_NO_KIND,
             count($this->resolveWith(['kinds' => [], 'noKind' => true])),
             $this->noKind
         );
@@ -1277,7 +1261,7 @@ class FacetedSearch extends AbstractHelper
         return array_values(array_filter($entries));
     }
 
-    /** Documents' שיוך column: one entry per relation-target content type. */
+    /** Documents' פורסם על ידי column: one entry per relation-target content type. */
     protected function linkFacets(): array
     {
         $types = $this->contentTypes();
