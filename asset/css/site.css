@@ -1270,7 +1270,7 @@ body:not(.item) #results-container.is-grid {
   display: block;
 }
 
-/* general links, then (logged-in only) the .footer-admin column beside them */
+/* link columns: About pages, general links, then (logged-in only) .footer-admin */
 .footer-nav-groups {
   display: flex;
   flex-wrap: wrap;
@@ -1279,12 +1279,9 @@ body:not(.item) #results-container.is-grid {
   row-gap: 24px;
 }
 
-/* general links fill three rows, then wrap into the next column */
+/* one column of links */
 .footer-links {
   display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(3, auto);
-  column-gap: 96px;
   row-gap: 6px;
 }
 .footer-links a {
@@ -1350,7 +1347,6 @@ body:not(.item) #results-container.is-grid {
   #search-panel { max-width: 100%; }
 
   .is-grid .archive-item { width: 100%; }
-  .footer-links,
   .footer-nav-groups { column-gap: 40px; }
   .site-footer { padding-top: 40px; padding-bottom: 36px; }
 }
@@ -1377,7 +1373,6 @@ body:not(.item) #results-container.is-grid {
   .hero-split { padding-top: 24px; padding-bottom: 48px; }
   .hero-split-image { aspect-ratio: 16 / 10; }
   .site-footer { padding-top: 56px; padding-bottom: 48px; }
-  .footer-links,
   .footer-nav-groups { column-gap: 56px; }
 }
 @media (max-width: 480px) {

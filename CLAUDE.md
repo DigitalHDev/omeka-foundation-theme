@@ -195,7 +195,8 @@ nothing has used that helper yet.
 
 `view/common/site-header.phtml`, rendered on every page by `layout.phtml`, has three parts:
 
-- `.top-menu` — its own row at the very top: אודות (`about-h`), יצירת קשר, About (`about-e`).
+- `.top-menu` — its own row at the very top: حول (`about-a`), אודות (`about-h`), יצירת קשר,
+  About (`about-e`).
 - `.utility-bar` — the logo (`max-height: 64px`) and the search trigger. **There is no
   hamburger menu.**
 - `#search-panel` — the slide-in panel: a search form (`q` + `types[]` checkboxes) and, below
@@ -203,13 +204,14 @@ nothing has used that helper yet.
   one-line description. The counts are one `HomeGraph::typeCount()` query per type, on
   every page.
 
-`view/common/site-footer.phtml`: site logo, the general links in a three-row grid, and the
-Beit Benyamini partner logo (`asset/img/benyamini-logo.svg`) above the social icons. The
-footer no longer lists content types.
+`view/common/site-footer.phtml`: site logo, two link columns — the About pages (אודות
+`about-h`, حول `about-a`, About `about-e`), then יצירת קשר, שליחת חומרים, מדיניות פרטיות,
+מדיניות נגישות — and the Beit Benyamini partner logo (`asset/img/benyamini-logo.svg`) above
+the social icons. The footer no longer lists content types.
 
 For a logged-in user who may open the admin (`userIsAllowed('Omeka\Controller\Admin\Index',
-'index')`, the same check as core `UserBar`), the footer adds a `.footer-links.footer-admin`
-column beside the general links: ממשק ניהול (admin dashboard) and, on an item show page,
+'index')`, the same check as core `UserBar`), the footer adds a third column,
+`.footer-links.footer-admin`: ממשק ניהול (admin dashboard) and, on an item show page,
 עריכת הפריט (that item's admin edit page, only if `userIsAllowed('edit')`). Both open in a
 new tab. The footer is rendered by the layout and has no
 `$item`, so the item id is read from the route (`__CONTROLLER__` = item, action show). This

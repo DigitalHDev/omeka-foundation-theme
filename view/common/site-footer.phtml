@@ -1,11 +1,15 @@
 <?php
 /**
- * Shared site footer (CDB-4 design): site logo, general links in a three-row
- * column grid, and the Beit Benyamini partner logo above the social icons.
+ * Shared site footer (CDB-4 design): site logo, the link columns (About pages,
+ * general links, and an admin column for logged-in users), and the Beit
+ * Benyamini partner logo above the social icons.
  * The content-type links are no longer in the footer. Links still marked '#'
  * are placeholders until their pages exist in admin.
  */
 $escape = $this->plugin('escapeHtml');
+$pageUrl = function ($slug) {
+    return $this->url('site/page', ['page-slug' => $slug], true);
+};
 
 $siteLogo = $this->assetUrl('img/logo1.png');
 $partnerLogo = $this->assetUrl('img/benyamini-logo.svg');
@@ -43,8 +47,12 @@ if ($this->identity() && $this->userIsAllowed('Omeka\Controller\Admin\Index', 'i
         </div>
 
         <div class="footer-nav-groups">
+            <nav class="footer-links" aria-label="אודות">
+                <a href="<?php echo $escape($pageUrl('about-h')); ?>">אודות</a>
+                <a href="<?php echo $escape($pageUrl('about-a')); ?>" lang="ar">حول</a>
+                <a href="<?php echo $escape($pageUrl('about-e')); ?>" lang="en">About</a>
+            </nav>
             <nav class="footer-links" aria-label="<?php echo $escape($this->translate('General information')); ?>">
-                <a href="<?php echo $escape($this->url('site/page', ['page-slug' => 'about-h'], true)); ?>">אודות</a>
                 <a href="#">יצירת קשר</a>
                 <a href="#">שליחת חומרים</a>
                 <a href="#">מדיניות פרטיות</a>
