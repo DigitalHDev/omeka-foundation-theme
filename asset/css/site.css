@@ -965,6 +965,9 @@ body:not(.item) #results-container.is-grid {
 /* Thumbnail column as wide as the thumbnail; of the rest, title 45%, year 10%,
    participants 45%. */
 .is-list .archive-item.is-linked-card .item-link { grid-template-columns: auto 45fr 10fr 45fr; }
+/* Year and participants in the inherited weight, not .meta-col's 700. */
+.is-list .is-linked-card .date-col,
+.is-list .is-linked-card .participants-col { font-weight: inherit; }
 
 /* A file of a media item (common/file-card): list view is thumbnail and name.
    File names can be long unbroken strings. */
