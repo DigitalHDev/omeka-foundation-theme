@@ -1060,7 +1060,7 @@ class FacetedSearch extends AbstractHelper
         $tpl = $this->singleTpl;
         if ($tpl === null) {
             return $this->columnList = [
-                $this->column('types', 'סוג', $this->typeEntries()),
+                $this->column('types', 'סוגי תוכן', $this->typeEntries()),
                 $this->column('decades', 'שנים', $this->decadeFacets()),
                 $this->column('domains', 'תחום', $this->domainFacets(), !$this->domainColumnsEnabled()),
             ];

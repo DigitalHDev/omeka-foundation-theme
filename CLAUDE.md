@@ -240,7 +240,9 @@ Below the hero, the home page has two sections:
   and Photographs; for a Person, `ItemRelations::personRoleLabel()` — the role they hold
   in Events (one role: that one; several: creator 501, else curator 502, else the first
   role label sorted ascending). With media only, the Person branch does not occur in
-  this grid today.
+  this grid today. A resource with no type name gets the tag חסר
+  (`ComposeResourceTitle::MISSING_TYPE`) in `#f4b5a5` (`.type-tag.is-missing`); that
+  fallback lives only in `typeTag()`.
 
 Every page ends with an orange back-to-top button (`.back-to-top`, `href="#top"`), rendered
 by `layout.phtml` between `<main>` and the footer.
@@ -547,7 +549,7 @@ which AdvancedSearch/Reference cannot facet across.
 
 | Mode | When | Columns |
 |---|---|---|
-| Search | zero or several `types[]` (header search, home hero) | סוג (types, no counts), שנים, תחום (Events/Documents only) |
+| Search | zero or several `types[]` (header search, home hero) | סוגי תוכן (types, no counts), שנים, תחום (Events/Documents only) |
 | List | exactly one `types[]` — the content-type pages linked from the home page, e.g. `?types[]=18` | that type's own columns, below; no type column, the type rides as a hidden `types[]` |
 
 | List page | Columns |

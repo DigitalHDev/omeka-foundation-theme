@@ -33,6 +33,9 @@ class ComposeResourceTitle extends AbstractHelper
     const SOLO_SHOW = 'תערוכת יחיד';
     const GROUP_SHOW = 'תערוכה קבוצתית';
 
+    /** Shown in the type tag when a resource has no type name - see typeTag(). */
+    const MISSING_TYPE = 'חסר';
+
     /**
      * Per-request memo caches, keyed by "<resourceName>:<id>" (plus the
      * property term where relevant).
@@ -219,7 +222,7 @@ class ComposeResourceTitle extends AbstractHelper
      * home page's "Selected items" masonry and by the search-results cards, so
      * both label a thumbnail the same way. The second space is a no-break space
      * so the pair does not collapse. A resource with no type name gets the
-     * title alone.
+     * MISSING_TYPE tag - see typeTag().
      *
      * @return string HTML
      */
@@ -277,20 +280,23 @@ class ComposeResourceTitle extends AbstractHelper
 
     /**
      * typeName() in an orange `<span class="type-tag">` followed by two spaces
-     * (a no-break space, then a space, so they do not collapse), or '' when the
-     * resource has no type name. The one copy of the tag, for tagged(),
-     * taggedName() and taggedLink().
+     * (a no-break space, then a space, so they do not collapse). A resource
+     * with no type name gets MISSING_TYPE instead, with the extra class
+     * `is-missing` (a paler color in site.css). The one copy of the tag and of
+     * that fallback, for tagged(), taggedName() and taggedLink().
      *
      * @return string HTML
      */
     protected function typeTag(AbstractResourceEntityRepresentation $resource)
     {
         $typeName = $this->typeName($resource);
+        $class = 'type-tag';
         if ($typeName === '') {
-            return '';
+            $typeName = self::MISSING_TYPE;
+            $class .= ' is-missing';
         }
         $escape = $this->getView()->plugin('escapeHtml');
-        return '<span class="type-tag">' . $escape($typeName) . '</span>&nbsp; ';
+        return '<span class="' . $class . '">' . $escape($typeName) . '</span>&nbsp; ';
     }
 
     /**

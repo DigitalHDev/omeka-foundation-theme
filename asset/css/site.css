@@ -1882,6 +1882,8 @@ dialog.dialog-common .dialog-button:hover {
 }
 
 .type-tag { color: var(--oxide-red); }
+/* The חסר tag of a resource with no type name (ComposeResourceTitle::typeTag()). */
+.type-tag.is-missing { color: #f4b5a5; }
 
 /* A placeholder in the selected-items masonry is never blown up to a full
    column: same 200px cap as the result grid. */
