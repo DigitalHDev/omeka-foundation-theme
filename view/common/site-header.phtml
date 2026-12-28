@@ -1,6 +1,6 @@
 <?php
 /**
- * Shared site chrome: top menu (About-AR / About / Contact / About-EN), utility bar (logo +
+ * Shared site chrome: top menu (About-AR / About / About-EN / Contact), utility bar (logo +
  * search trigger) and the slide-in search panel. Used on every page via
  * layout.phtml. There is no hamburger menu: the content-type browse links live
  * in the search panel.
@@ -25,8 +25,7 @@ $pageUrl = function ($slug) {
 $aboutHeUrl = $pageUrl('about-h');
 $aboutArUrl = $pageUrl('about-a');
 $aboutEnUrl = $pageUrl('about-e');
-// TODO (page wiring): replace '#' once the Contact page exists in admin.
-$contactUrl = '#';
+$contactUrl = $pageUrl('contact');
 
 // Default to the bundled theme logo; an admin-uploaded logo setting overrides it.
 $siteLogo = $this->themeSetting('logo')
@@ -37,8 +36,8 @@ $siteLogo = $this->themeSetting('logo')
     <nav aria-label="תפריט עליון">
         <a href="<?php echo $escape($aboutArUrl); ?>" lang="ar">حول</a>
         <a href="<?php echo $escape($aboutHeUrl); ?>">אודות</a>
-        <a href="<?php echo $escape($contactUrl); ?>">יצירת קשר</a>
         <a href="<?php echo $escape($aboutEnUrl); ?>" lang="en" dir="ltr">About</a>
+        <a href="<?php echo $escape($contactUrl); ?>">יצירת קשר</a>
     </nav>
 </div>
 
